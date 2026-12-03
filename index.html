@@ -3620,7 +3620,7 @@ function mistake() {
 
 /* ---------- คัตซีนท่าไม้ตาย (Ultimate Cutscene 32 เฟรม) ---------- */
 const ULT_NAMES = ['คมดาบอักษรผ่าฟากฟ้า', 'เพลงดาบแสงนีออน', 'พายุคีย์บอร์ดทลายฟ้า'];
-const ULT_FRAMES = Array.from({ length: 112 }, (_, i) => `art/ult-${String(i + 1).padStart(2, '0')}.webp`);
+const ULT_FRAMES = Array.from({ length: 114 }, (_, i) => `art/ult-${String(i + 1).padStart(2, '0')}.webp`);
 // ภาพคัตซีน (~12MB) ยังไม่โหลดตอนเปิดหน้า — loadUltFrames() ใส่ src ตอนเริ่มไฟต์แรก
 const ULT_IMGS = ULT_FRAMES.map((src, i) => {
   const im = document.createElement('img');
@@ -3712,43 +3712,45 @@ const ULT_SEQ = [
   { at: 5025, f: 74, cam: 'overcharge', focus: 2 },   // AI in-between (63f): พลาสมายืดเป็นดาบเลเซอร์
   { at: 5110, f: 75, cam: 'burst',      flash: 1, sfx: 'claymore'   },   // in-between: พลาสมาพุ่งระเบิดขยายออกจากใบดาบ
   { at: 5172, f: 76, cam: 'burst' },   // AI in-between (90f)
-  { at: 5235, f: 77, cam: 'burst' },   // AI in-between (63f): กล้องถอยออกจากพระจันทร์
-  { at: 5292, f: 78, cam: 'burst' },   // AI in-between (112f)
-  { at: 5350, f: 79, cam: 'claymore',   focus: 1                    },   // ขยายเป็นดาบเลเซอร์ยักษ์สูงเท่าตึก
-  { at: 5460, f: 80, cam: 'claymore', focus: 1 },   // AI in-between (90f)
-  { at: 5570, f: 81, cam: 'overcharge', flash: 1, focus: 2          },   // AI in-between: ดาบยักษ์ชาร์จพลาสมาเต็มพิกัดก่อนฟาด
-  { at: 5608, f: 82, cam: 'overcharge', focus: 2 },   // AI in-between (112f)
-  { at: 5647, f: 83, cam: 'overcharge', focus: 2 },   // AI in-between (90f)
-  { at: 5705, f: 84, cam: 'overcharge', focus: 2 },   // AI in-between (63f): เริ่มเหวี่ยงดาบยักษ์ลง
-  { at: 5762, f: 85, cam: 'overcharge', focus: 2 },   // AI in-between (90f)
-  { at: 5801, f: 86, cam: 'overcharge', focus: 2 },   // AI in-between (112f)
-  { at: 5840, f: 87, cam: 'slash',      shake: 1, sfx: 'dash'       },   // in-between: เหวี่ยงดาบยักษ์โค้งฟาดดิ่งลงสู่ประตูโทริอิ!
-  { at: 5970, f: 88, cam: 'slam',       cut: 1, vbeam: 1, shake: 2, flash: 2, sfx: 'slam' }, // Impact Frame 1 ขาว-ดำ-นีออน ฟาดผ่าเมือง
-  { at: 6050, f: 89, cam: 'slam',       cut: 1, shake: 2            },   // Impact Frame 2 สลับสีเนกาทีฟ 80ms สไตล์อนิเมะ!
-  { at: 6130, f: 90, cam: 'shockwave',  ring: 1, shake: 2, dmg: 1, sfx: 'boom' }, // เสาแสงระเบิด + คลื่นช็อกเวฟนีออน
-  { at: 6200, f: 91, cam: 'shockwave' },   // AI in-between (90f)
-  { at: 6270, f: 92, cam: 'shockwave' },   // AI in-between (63f): เสาแสงจาง ควันกระจาย
-  { at: 6380, f: 93, cam: 'burst',      shake: 1                    },   // AI in-between: คลื่นช็อกเวฟขยายสูงสุด
-  { at: 6420, f: 94, cam: 'burst' },   // AI in-between (112f)
-  { at: 6460, f: 95, cam: 'burst' },   // AI in-between (90f)
-  { at: 6520, f: 96, cam: 'burst' },   // AI in-between (63f): ทิ้งตัวลงคุกเข่า
-  { at: 6610, f: 97, cam: 'zoom',       focus: 1          },   // AI in-between: เสาแสงสลายเป็นควัน ไอริณทิ้งตัวลงมา
-  { at: 6665, f: 98, cam: 'zoom', focus: 1 },   // AI in-between (112f)
-  { at: 6720, f: 99, cam: 'zoom', focus: 1 },   // AI in-between (63f): สายฟ้าจาง เงยหน้า
-  { at: 6780, f: 100, cam: 'zoom', focus: 1 },   // AI in-between (90f)
-  { at: 6840, f: 101, cam: 'land',       shake: 1, sfx: 'leap'       },   // ลงพื้นคุกเข่าข้างเดียวท่ามกลางควันนีออน
-  { at: 7040, f: 102, cam: 'zoom'                                    },   // AI in-between: ลุกจากท่าคุกเข่า เหวี่ยงดาบโค้งขึ้น แมวหุ่นยนต์พุ่งเข้าจากขวา
-  { at: 7105, f: 103, cam: 'zoom' },   // AI in-between (90f)
-  { at: 7170, f: 104, cam: 'zoom' },   // AI in-between (63f): เริ่มลุก แมวหุ่นยนต์บินเข้า
-  { at: 7240, f: 105, cam: 'zoom' },   // AI in-between (112f)
-  { at: 7310, f: 106, cam: 'zoom' },   // AI in-between (65f): ครึ่งลุก เหวี่ยงดาบขึ้นบ่า กล้องเข้าใกล้
-  { at: 7385, f: 107, cam: 'zoom' },   // AI in-between (90f)
-  { at: 7460, f: 108, cam: 'settle'                          },   // AI in-between: ลุกยืน ดาบตกลงบ่า แมวหุ่นยนต์บินเข้ามา
-  { at: 7545, f: 109, cam: 'settle' },   // AI in-between (112f)
-  { at: 7630, f: 110, cam: 'settle' },   // AI in-between (65f): พาดดาบบนบ่า ยิ้ม แมวหุ่นยนต์ลอยเข้าใกล้
-  { at: 7780, f: 111, cam: 'settle'                                  } // ท่าจบพาดดาบบนบ่า + น้องแมวหุ่นยนต์
+  { at: 5225, f: 77, cam: 'burst' },   // AI in-between (114f): เกลียวพายุเริ่มจาง พระจันทร์เริ่มม่วง
+  { at: 5275, f: 78, cam: 'burst' },   // AI in-between (114f): เกลียวพายุเหลือแค่เส้นจาง เส้นสปีดชัดขึ้น
+  { at: 5325, f: 79, cam: 'burst' },   // AI in-between (112f): ฉากหลังเปลี่ยนเป็นโทริอิ
+  { at: 5370, f: 80, cam: 'claymore', focus: 1 },   // AI in-between (114f): กล้องถอยออก ตัวเล็กลง เห็นโทริอิ
+  { at: 5410, f: 81, cam: 'claymore',   focus: 1                    },   // ขยายเป็นดาบเลเซอร์ยักษ์สูงเท่าตึก
+  { at: 5520, f: 82, cam: 'claymore', focus: 1 },   // AI in-between (90f)
+  { at: 5630, f: 83, cam: 'overcharge', flash: 1, focus: 2          },   // AI in-between: ดาบยักษ์ชาร์จพลาสมาเต็มพิกัดก่อนฟาด
+  { at: 5668, f: 84, cam: 'overcharge', focus: 2 },   // AI in-between (112f)
+  { at: 5707, f: 85, cam: 'overcharge', focus: 2 },   // AI in-between (90f)
+  { at: 5765, f: 86, cam: 'overcharge', focus: 2 },   // AI in-between (63f): เริ่มเหวี่ยงดาบยักษ์ลง
+  { at: 5822, f: 87, cam: 'overcharge', focus: 2 },   // AI in-between (90f)
+  { at: 5861, f: 88, cam: 'overcharge', focus: 2 },   // AI in-between (112f)
+  { at: 5900, f: 89, cam: 'slash',      shake: 1, sfx: 'dash'       },   // in-between: เหวี่ยงดาบยักษ์โค้งฟาดดิ่งลงสู่ประตูโทริอิ!
+  { at: 6030, f: 90, cam: 'slam',       cut: 1, vbeam: 1, shake: 2, flash: 2, sfx: 'slam' }, // Impact Frame 1 ขาว-ดำ-นีออน ฟาดผ่าเมือง
+  { at: 6110, f: 91, cam: 'slam',       cut: 1, shake: 2            },   // Impact Frame 2 สลับสีเนกาทีฟ 80ms สไตล์อนิเมะ!
+  { at: 6190, f: 92, cam: 'shockwave',  ring: 1, shake: 2, dmg: 1, sfx: 'boom' }, // เสาแสงระเบิด + คลื่นช็อกเวฟนีออน
+  { at: 6260, f: 93, cam: 'shockwave' },   // AI in-between (90f)
+  { at: 6330, f: 94, cam: 'shockwave' },   // AI in-between (63f): เสาแสงจาง ควันกระจาย
+  { at: 6440, f: 95, cam: 'burst',      shake: 1                    },   // AI in-between: คลื่นช็อกเวฟขยายสูงสุด
+  { at: 6480, f: 96, cam: 'burst' },   // AI in-between (112f)
+  { at: 6520, f: 97, cam: 'burst' },   // AI in-between (90f)
+  { at: 6580, f: 98, cam: 'burst' },   // AI in-between (63f): ทิ้งตัวลงคุกเข่า
+  { at: 6670, f: 99, cam: 'zoom',       focus: 1          },   // AI in-between: เสาแสงสลายเป็นควัน ไอริณทิ้งตัวลงมา
+  { at: 6725, f: 100, cam: 'zoom', focus: 1 },   // AI in-between (112f)
+  { at: 6780, f: 101, cam: 'zoom', focus: 1 },   // AI in-between (63f): สายฟ้าจาง เงยหน้า
+  { at: 6840, f: 102, cam: 'zoom', focus: 1 },   // AI in-between (90f)
+  { at: 6900, f: 103, cam: 'land',       shake: 1, sfx: 'leap'       },   // ลงพื้นคุกเข่าข้างเดียวท่ามกลางควันนีออน
+  { at: 7100, f: 104, cam: 'zoom'                                    },   // AI in-between: ลุกจากท่าคุกเข่า เหวี่ยงดาบโค้งขึ้น แมวหุ่นยนต์พุ่งเข้าจากขวา
+  { at: 7165, f: 105, cam: 'zoom' },   // AI in-between (90f)
+  { at: 7230, f: 106, cam: 'zoom' },   // AI in-between (63f): เริ่มลุก แมวหุ่นยนต์บินเข้า
+  { at: 7300, f: 107, cam: 'zoom' },   // AI in-between (112f)
+  { at: 7370, f: 108, cam: 'zoom' },   // AI in-between (65f): ครึ่งลุก เหวี่ยงดาบขึ้นบ่า กล้องเข้าใกล้
+  { at: 7445, f: 109, cam: 'zoom' },   // AI in-between (90f)
+  { at: 7520, f: 110, cam: 'settle'                          },   // AI in-between: ลุกยืน ดาบตกลงบ่า แมวหุ่นยนต์บินเข้ามา
+  { at: 7605, f: 111, cam: 'settle' },   // AI in-between (112f)
+  { at: 7690, f: 112, cam: 'settle' },   // AI in-between (65f): พาดดาบบนบ่า ยิ้ม แมวหุ่นยนต์ลอยเข้าใกล้
+  { at: 7840, f: 113, cam: 'settle'                                  } // ท่าจบพาดดาบบนบ่า + น้องแมวหุ่นยนต์
 ];
-const ULT_END_MS = 8350;
+const ULT_END_MS = 8410;
 let ULT_CINE = null;
 function playUltSfx(k) {
   if (k === 'charge') tone(220, 0.22, 'sawtooth', 0.08, 620);
