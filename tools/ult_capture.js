@@ -22,7 +22,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await cmd('Page.enable');
   await cmd('Page.navigate', { url: 'file:///' + path.resolve(__dirname, '../index.html').replace(/\\/g, '/') }); await sleep(2500);
   await ev(`localStorage.setItem('typegame.tourDone','1'); startRun(); 0`); await sleep(800);
-  await ev(`Promise.all(ULT_IMGS.map(im => im.complete ? 0 : new Promise(r => im.onload = r)))`);
+  await ev(`loadUltFramesNow(); Promise.all(ULT_IMGS.map(im => ultReady(im) ? 0 : new Promise(r => im.addEventListener('load', r, { once: true }))))`);
   await ev(`S.running = false; playUltCutscene(120, () => {}); window.__t0 = performance.now(); 0`);
   const shots = [];
   for (;;) {

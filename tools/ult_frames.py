@@ -8,6 +8,12 @@
       numbers refer to the CURRENT frames). Converts each to 1376x768 WebP (cover-crop),
       renumbers art/ult-*.webp, and prints the old->new frame map so ULT_SEQ can be updated.
       e.g.  insert 1 aura.png  5 zoomout.png  6 sprint.png
+      Also rebuilds the small set (see `sm`).
+
+  python tools/ult_frames.py sm
+      Rebuild art/ult-sm/ult-XX.webp (688x384 WebP q74, ~4.4MB total) from art/ult-*.webp.
+      The game loads these on phones / small screens / Save-Data (ULT_SMALL in index.html).
+      Run after any change to the full-size frames so both sets stay in step.
 """
 import re, sys, shutil
 from pathlib import Path
@@ -16,6 +22,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'art'
 W, H = 1376, 768
+SM = ART / 'ult-sm'
 
 
 def frames():
@@ -61,6 +68,18 @@ def insert(args):
     for f in tmp.iterdir(): shutil.move(str(f), ART / f.name)
     tmp.rmdir()
     print(f'{len(old)} -> {len(order)} frames'); print('\n'.join(mapping))
+    small()
+
+
+def small():
+    SM.mkdir(exist_ok=True)
+    for f in SM.glob('ult-*.webp'): f.unlink()
+    total = 0
+    for f in frames():
+        dst = SM / f.name
+        Image.open(f).convert('RGB').resize((W // 2, H // 2), Image.LANCZOS).save(dst, 'WEBP', quality=74, method=6)
+        total += dst.stat().st_size
+    print(f'{SM.relative_to(ROOT)}: {len(frames())} frames, {total / 1e6:.1f} MB')
 
 
 def gif(out):
@@ -82,4 +101,5 @@ if __name__ == '__main__':
     if len(sys.argv) < 2: sys.exit(__doc__)
     if sys.argv[1] == 'gif': gif(sys.argv[2] if len(sys.argv) > 2 else str(ROOT / 'ult-preview.gif'))
     elif sys.argv[1] == 'insert': insert(sys.argv[2:])
+    elif sys.argv[1] == 'sm': small()
     else: sys.exit(__doc__)
