@@ -3570,21 +3570,52 @@ function mistake() {
   S.combo = 0;
 }
 
-/* ---------- คัตซีนท่าไม้ตาย (Ultimate Cutscene 32 เฟรม) ---------- */
+/* ---------- คัตซีนท่าไม้ตาย (Ultimate Cutscene 112 เฟรม) ---------- */
 const ULT_NAMES = ['คมดาบอักษรผ่าฟากฟ้า', 'เพลงดาบแสงนีออน', 'พายุคีย์บอร์ดทลายฟ้า'];
-const ULT_FRAMES = Array.from({ length: 112 }, (_, i) => `art/ult-${String(i + 1).padStart(2, '0')}.webp`);
-// ภาพคัตซีน (~12MB) ยังไม่โหลดตอนเปิดหน้า — loadUltFrames() ใส่ src ตอนเริ่มไฟต์แรก
+// คัตซีนโหลดแบบค่อยเป็นค่อยไป (เดิมยิงทั้ง 112 ใบ ~12MB พร้อมกันตอนเริ่มไฟต์แรก → แย่งเน็ตกับภาพในไฟต์):
+//  1) เปิดหน้า: ยังไม่โหลด  2) เริ่มไฟต์แรก: รอหน้าโหลดเสร็จ + เครื่องว่าง แล้วโหลดเฟรมช่วงแรก ULT_EARLY ใบ (≈1.5 วิแรกของคัตซีน)
+//  3) ที่เหลือทยอยโหลดทีละ ULT_BATCH ใบตอนเครื่องว่าง (requestIdleCallback)
+//  4) เริ่มพิมพ์ท่าไม้ตาย/คัตซีนเล่นก่อนโหลดครบ → loadUltFramesNow() ยิงที่เหลือทันที; เฟรมที่ยังไม่มาใช้เฟรมล่าสุดที่โหลดแล้วแทน
+// มือถือ/จอเล็ก/โหมดประหยัดดาต้า ใช้ art/ult-sm/ (688×384 ≈ 4.4MB แทน 1376×768 ≈ 12MB) — สร้างด้วย tools/ult_frames.py sm
+const ULT_SMALL = IS_TOUCH || Math.min(screen.width, screen.height) <= 600 || !!(navigator.connection && navigator.connection.saveData);
+const ULT_FRAMES = Array.from({ length: 112 }, (_, i) => `art/${ULT_SMALL ? 'ult-sm/' : ''}ult-${String(i + 1).padStart(2, '0')}.webp`);
+const ULT_EARLY = 15, ULT_BATCH = 4;
 const ULT_IMGS = ULT_FRAMES.map((src, i) => {
   const im = document.createElement('img');
   im.className = 'uc-img'; im.alt = ''; im.decoding = 'async'; im.dataset.f = String(i + 1);
   $('#ucFrames').appendChild(im);
   return im;
 });
-let ultFramesLoading = false;
-function loadUltFrames() {
-  if (ultFramesLoading) return;
-  ultFramesLoading = true;
-  ULT_IMGS.forEach((im, i) => { im.src = ULT_FRAMES[i]; });
+const ultReady = im => !!im.getAttribute('src') && im.complete && im.naturalWidth > 0;
+const whenIdle = (fn, timeout) => window.requestIdleCallback ? requestIdleCallback(fn, { timeout }) : setTimeout(fn, 120);
+const ULT_LOAD = { started: false, urgent: false, next: 0 };
+function ultLoadImg(i) {
+  const im = ULT_IMGS[i];
+  if (im.getAttribute('src')) return Promise.resolve();
+  return new Promise(res => {
+    im.onload = im.onerror = () => res();
+    im.fetchPriority = ULT_LOAD.urgent ? 'high' : 'low';
+    im.src = ULT_FRAMES[i];
+  });
+}
+function ultLoadBatch(n) {
+  const jobs = [];
+  while (n-- > 0 && ULT_LOAD.next < ULT_IMGS.length) jobs.push(ultLoadImg(ULT_LOAD.next++));
+  return Promise.all(jobs);
+}
+function ultLoadPump() {
+  if (ULT_LOAD.urgent || ULT_LOAD.next >= ULT_IMGS.length) return;
+  whenIdle(() => ultLoadBatch(ULT_BATCH).then(ultLoadPump), 3000);
+}
+function loadUltFrames() {   // เรียกตอนเริ่มไฟต์: เริ่มทยอยโหลด (ครั้งเดียว)
+  if (ULT_LOAD.started) return;
+  ULT_LOAD.started = true;
+  const go = () => whenIdle(() => ultLoadBatch(ULT_EARLY).then(ultLoadPump), 1500);
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+}
+function loadUltFramesNow() {   // ท่าไม้ตายใกล้เล่น: ยิงเฟรมที่เหลือทั้งหมดทันที
+  ULT_LOAD.started = ULT_LOAD.urgent = true;
+  ultLoadBatch(ULT_IMGS.length);
 }
 const ULT_SEQ = [
   { at: 0,    f: 0,   cam: 'zoom',       sfx: 'charge' },
@@ -3731,9 +3762,13 @@ function applyUltStep(step) {
   const st = $('#ucStage');
   st.classList.toggle('cut', !!step.cut);
   const prevIdx = ULT_CINE ? ULT_CINE.prev : -1;
+  // เฟรมยังโหลดไม่มา (เน็ตช้า/กดท่าไม้ตายเร็ว) → ค้างเฟรมล่าสุดที่โหลดแล้ว แทนจอว่าง
+  let f = step.f;
+  while (f > 0 && !ultReady(ULT_IMGS[f])) f--;
+  if (!ultReady(ULT_IMGS[f]) && prevIdx >= 0) f = prevIdx;
   ULT_IMGS.forEach((im, idx) => {
-    im.classList.toggle('prev', idx === prevIdx && idx !== step.f);
-    im.classList.toggle('on', idx === step.f);
+    im.classList.toggle('prev', idx === prevIdx && idx !== f);
+    im.classList.toggle('on', idx === f);
   });
   // กล้อง: เริ่มท่ากล้องใหม่เฉพาะตอนเปลี่ยนช็อต (cam ต่างจากสเต็ปก่อน) แล้วยืดให้ยาวเท่าทั้งช็อต
   // เดิมรีสตาร์ททุกเฟรม → ภาพดีดกลับจุดเริ่มทุก ~50-90ms ยิ่งเฟรมเยอะยิ่งกระตุก
@@ -3765,10 +3800,10 @@ function applyUltStep(step) {
   if (step.title) $('#ucTitle').classList.add('show');
   if (step.dmg) $('#ucDmg').classList.add('show');
   if (step.sfx) playUltSfx(step.sfx);
-  if (ULT_CINE) { ULT_CINE.prev = step.f; ULT_CINE.frame = step.f + 1; }
+  if (ULT_CINE) { ULT_CINE.prev = f; ULT_CINE.frame = step.f + 1; }
 }
 function playUltCutscene(dmg, onImpact) {
-  loadUltFrames();
+  loadUltFramesNow();
   cancelUltCine();
   const el = $('#ultCine');
   $('#ucName').textContent = pick(ULT_NAMES);
@@ -3818,7 +3853,7 @@ function cancelUltCine() {
 
 function tryUlt() {
   if (!S.running || S.paused || S.ultMode || S.ultCine || S.ult < 100) return;
-  S.ultMode = true; S.ult = 0;
+  S.ultMode = true; S.ult = 0; loadUltFramesNow();   // เริ่มพิมพ์ท่าไม้ตาย = อีกไม่กี่วิคัตซีนเล่น
   if (R.pvp) pvSend({ t: 'ult' });   // PvP: ท่าหนักที่ค้างอยู่ยังไม่หาย (หยุดนับระหว่างร่าย)
   else { S.def = null; S.enemy.state = 'idle'; S.enemy.t = idleTime(); E.classList.remove('charging'); }
   const lang = pickLang();
