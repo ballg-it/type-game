@@ -12,6 +12,10 @@
   --text:#efe9ff; --muted:#a99cd0; --good:#4ade80; --bad:#f87171; --gold:#fbbf24; --cyan:#67e8f9;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* ไอคอนพิกเซลแทน emoji (icons.js): ตัว emoji ยังอยู่ใน <i> แต่ขนาด 0 */
+.pxi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;background:center/contain no-repeat;image-rendering:pixelated;flex:none;font-style:normal;line-height:1}
+.pxi>i{font-size:0;font-style:normal}
+.pxi.pxp{border-radius:50%;background-size:cover;box-shadow:0 0 0 1px #0008,0 0 0 2px #ffffff55;vertical-align:-.25em}
 html,body{margin:0;height:100%;background:var(--bg0);color:var(--text);font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
 button{font-family:inherit;touch-action:manipulation}
 #game{position:relative;width:100%;height:100%;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
@@ -159,7 +163,7 @@ h3{margin:14px 0 8px;font-size:16px;color:var(--violet2)}
 .upc.lock{border-color:var(--violet2);box-shadow:0 0 18px #8b5cf688}
 .upc.off{opacity:.35}
 @media (max-width:700px){ .upcs{flex-direction:column} #banner .bn{font-size:32px} }
-/* ร้านเหมียวมิ: แผงกรอบบนฉากในร้าน, ภาพเหมียวมิซ้าย, รายการของขวา */
+/* ร้านเหมียวมิ: แผงกรอบบนฉากในร้าน, ภาพเหมียวมิซ้าย, ชั้นวางสินค้าขวา */
 #shopScr{background:#08041a url(art/shop-bg.png) center/cover no-repeat;image-rendering:pixelated}
 #shopScr:before{content:'';position:fixed;inset:0;background:#08041aa0;pointer-events:none}
 .shopwin{position:relative;width:min(960px,100%);margin:auto;background:linear-gradient(90deg,#150c3322 0%,#150c3355 30%,#150c33ee 46%,#150c33f6 100%),url(art/shop-bg.png) 20% 60%/cover;image-rendering:pixelated;border:3px solid #8b6bd8;border-radius:0;box-shadow:0 0 0 3px #0b0718,0 0 0 6px #c9a24a,0 0 0 9px #0b0718,9px 9px 0 9px #0008;padding:12px 16px 12px;overflow:hidden}
@@ -170,18 +174,42 @@ h3{margin:14px 0 8px;font-size:16px;color:var(--violet2)}
 .shopbody{display:flex;gap:6px;align-items:stretch;min-height:330px}
 #shopScr .npc{flex:0 0 38%;position:relative;align-self:flex-end;margin:0 0 -14px -16px}
 #shopCat{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;object-position:bottom;transform-origin:50% 100%;image-rendering:pixelated;filter:drop-shadow(4px 4px 0 #0009)}
-.bubble{background:#fdf2f8;color:#3b0a2a;border-radius:0;padding:8px 12px;font-size:15px;font-weight:600;position:absolute;top:-30px;left:70%;width:max-content;max-width:190px;z-index:2;box-shadow:4px 4px 0 #0007;border:3px solid #3b0a2a}
+.bubble{background:#fdf2f8;color:#3b0a2a;border-radius:0;padding:8px 12px;font-size:15px;font-weight:600;position:absolute;top:-62px;left:70%;width:max-content;max-width:190px;z-index:2;box-shadow:4px 4px 0 #0007;border:3px solid #3b0a2a}
 .bubble:after{content:'';position:absolute;left:-10px;top:50%;margin-top:-7px;border:7px solid transparent;border-right:10px solid #3b0a2a;border-left:0}
-.shoplist{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;justify-content:flex-end;padding:74px 0 2px}
-.srows{display:flex;flex-direction:column;gap:8px}
-.srows .upc,.shopact .upc{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 12px;border-radius:0;background:#241a4e;border:3px solid #4c3a92;box-shadow:inset 0 3px 0 #3a2c74,inset 0 -3px 0 #160f33,3px 3px 0 #0008}
-.srows .upc .ic{font-size:28px;width:44px;height:44px;display:grid;place-items:center;flex:none;background:#0006;border-radius:0;border:2px solid #6b55b8}
-.srows .upc .tx{flex:1;min-width:0}
-.srows .upc .nm{font-size:17px;line-height:1.2}
-.srows .upc .st{display:inline;margin-left:6px}
-.srows .upc .ds{min-height:0;margin:1px 0 0;font-size:12px}
-.srows .upc .w,.shopact .upc .w{font-size:21px;flex:none}
-.srows .upc .pr,.shopact .upc .pr{flex:none;margin:0;min-width:58px;text-align:right;font-size:17px}
+.shoplist{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;justify-content:flex-end;padding:40px 10px 2px}
+/* ชั้นวางสินค้า: ของวางบนแผ่นไม้ ป้ายราคาห้อยใต้ชั้น (ชื่อ/คำอธิบาย/คำที่พิมพ์/ราคา) */
+.shelf{position:relative;display:grid;grid-template-columns:repeat(4,1fr);row-gap:10px;padding:8px 12px 10px;background:linear-gradient(#2a1608,#3a2210 40%,#2a1608);
+  border:3px solid #1a0d04;box-shadow:inset 0 0 0 3px #6b3f1d,inset 0 0 22px #000a,4px 4px 0 #0008}
+.shelf:before,.shelf:after{content:'';position:absolute;top:-10px;width:14px;bottom:-6px;background:linear-gradient(90deg,#7a4a22,#a0652f 40%,#5b3412);border:3px solid #1a0d04;z-index:1}
+.shelf:before{left:-10px}.shelf:after{right:-10px}
+.shelf .sitem{position:relative;display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;margin:0;border:0;background:none;box-shadow:none;border-radius:0;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.shelf .obj{height:80px;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.shelf .obj .pxi{font-size:56px;filter:drop-shadow(0 4px 0 #0009);transition:transform .15s;animation:shelfIdle 3.2s ease-in-out infinite}
+.shelf .sitem:nth-child(2) .obj .pxi{animation-delay:-.8s}.shelf .sitem:nth-child(3) .obj .pxi{animation-delay:-1.6s}.shelf .sitem:nth-child(4) .obj .pxi{animation-delay:-2.4s}
+@keyframes shelfIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.shelf .obj:after{content:'';position:absolute;bottom:-2px;left:22%;right:22%;height:6px;background:#0007;border-radius:50%;z-index:-1}
+.shelf .plank{height:12px;margin:0 -1px;background:linear-gradient(#c58a4a 0 3px,#93592a 3px 9px,#5b3412 9px);border-bottom:2px solid #1a0d04}
+.shelf .ptag{position:relative;margin:7px 5px 0;padding:6px 5px 6px;background:#f6e7c8;color:#3a2210;border:3px solid #1a0d04;box-shadow:3px 3px 0 #0008;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .15s}
+.shelf .ptag:before,.shelf .ptag:after{content:'';position:absolute;top:-10px;width:3px;height:8px;background:#1a0d04}
+.shelf .ptag:before{left:22%}.shelf .ptag:after{right:22%}
+.shelf .ptag .nm{font-size:15px;font-weight:700;line-height:1.15}
+.shelf .ptag .st{font-size:10.5px;color:#a0522d;min-height:0;font-weight:700}
+.shelf .ptag .ds{font-size:11px;line-height:1.3;color:#6b4a2a;min-height:28px;margin:0}
+.shelf .ptag .w{font-size:19px;background:#1a1030;color:#fff;padding:1px 8px;margin-top:2px;border-radius:0}
+.shelf .ptag .pr{font-size:15px;margin:0;color:#8a5a00;font-weight:700}
+.shelf .sitem.poor .ptag .pr{color:#c0262d}
+.shelf .sitem:hover .obj .pxi,.shelf .sitem.lock .obj .pxi{transform:translateY(-8px) scale(1.08);animation:none}
+.shelf .sitem.lock .obj .pxi{filter:drop-shadow(0 4px 0 #0009) drop-shadow(0 0 10px #fde047)}
+.shelf .sitem.lock .ptag{transform:translateY(-2px);box-shadow:0 0 0 3px #fde047,3px 3px 0 #0008}
+.shelf .sitem.off{opacity:.45}
+.shelf .sitem.sold{opacity:1;pointer-events:none}
+.shelf .sitem.sold .obj .pxi{visibility:hidden}
+.shelf .sitem.sold .obj:before{content:'ขายแล้ว';position:absolute;bottom:14px;left:50%;transform:translateX(-50%) rotate(-8deg);background:#c0262d;color:#fff;font-size:13px;font-weight:700;padding:2px 8px;border:2px solid #1a0d04;white-space:nowrap}
+.shelf .sitem.sold .ptag{opacity:.45}
+.shelf.err{animation:shelfShake .23s}
+@keyframes shelfShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.shopact .upc .w{font-size:21px;flex:none}
+.shopact .upc .pr{flex:none;margin:0;text-align:right;font-size:17px}
 .shopft{display:flex;align-items:center;gap:10px;margin-top:4px}
 .coins{font-size:22px;font-weight:700;color:var(--gold);flex:none;background:#0008;border:3px solid #c9a24a;border-radius:0;padding:3px 12px;box-shadow:3px 3px 0 #0008}
 .shopact{display:flex;gap:8px;flex:1;min-width:0}
@@ -191,7 +219,7 @@ h3{margin:14px 0 8px;font-size:16px;color:var(--violet2)}
 .shopact .upc .pr{min-width:0}
 .shophint{text-align:center;font-size:12px;color:var(--muted)}
 @media (max-width:700px){ .shopbody{flex-direction:column;min-height:0} #shopScr .npc{flex:none;width:58%;max-width:230px;align-self:flex-start;margin:0 0 -6px} #shopCat{max-height:220px}
-  .bubble{left:66%;top:14%;max-width:min(170px,44vw)} .shoplist{padding:0} .shopact .upc{padding:7px 6px;gap:6px} .srows .upc .ds{display:none} .shopact .upc .nm{display:none} .shophd{font-size:20px} .shophd .sub{display:none} }
+  .bubble{left:66%;top:14%;max-width:min(170px,44vw)} .shoplist{padding:0 10px} .shopact .upc{padding:7px 6px;gap:6px} .shelf{grid-template-columns:repeat(2,1fr)} .shelf .obj{height:62px} .shelf .obj .pxi{font-size:42px} .shopact .upc .nm{display:none} .shophd{font-size:20px} .shophd .sub{display:none} }
 .upc .pr{font-size:15px;font-weight:700;color:var(--gold);margin-bottom:6px}
 .upc.poor .pr{color:var(--bad,#f87171)}
 .upc.sold{opacity:.3;pointer-events:none}
@@ -944,7 +972,8 @@ body.is-touch.kb-on #kbBtn{background:#0c0826cc;color:var(--muted);box-shadow:in
 body.is-touch:not(.kb-on) #kbBtn{animation:kbPulse 1.4s ease-in-out infinite}
 @keyframes kbPulse{50%{box-shadow:inset 0 0 0 2px var(--cy),0 0 16px #38e8ffaa;color:#fff}}
 body.is-touch #console{cursor:pointer}
-body.is-touch:not(.kb-on) #buf:empty::after{content:"⌨ แตะเพื่อเปิดแป้นพิมพ์";color:var(--cy);text-shadow:0 0 8px #38e8ff66}
+body.is-touch:not(.kb-on) #buf:empty::before{content:"";display:inline-block;width:1.15em;height:1.15em;margin-right:.3em;vertical-align:-.2em;background:var(--ic-kb) center/contain no-repeat;image-rendering:pixelated}
+body.is-touch:not(.kb-on) #buf:empty::after{content:"แตะเพื่อเปิดแป้นพิมพ์";color:var(--cy);text-shadow:0 0 8px #38e8ff66}
 body.is-touch .ult kbd,body.is-touch #tourTip kbd,body.is-touch .uc-skip kbd,body.is-touch #againBtn kbd,body.is-touch #helpClose kbd,body.is-touch .ts-hint kbd{display:none}
 body.is-touch .ult.ready::after{content:"แตะ!";font-family:Kanit,sans-serif;font-size:12px;font-weight:700;padding:1px 8px;background:var(--mg);color:#fff;box-shadow:0 0 10px var(--mg)}
 body.is-touch .mi{min-height:40px}
@@ -1381,7 +1410,7 @@ body.hud5 #tourTip .tb .nx{border-color:#f0abfc}
         <div class="hi"><b>🌈 ธาตุ</b>🔥 ชนะ 🌪️ · 🌪️ ชนะ 💧 · 💧 ชนะ 🔥 — พิมพ์คำธาตุที่ศัตรูแพ้ทางได้ดาเมจ <b class="g">×1.5</b></div>
         <div class="hi"><b>☠️ คำหลอก</b>ช่องกรอบประสีแดงคือคำปลอม! ห้ามพิมพ์ (ตีช่องอื่นเพื่อล้างทิ้ง)</div>
         <div class="hi"><b>💨 Stamina</b>พิมพ์มั่วจะเหนื่อย ดาเมจเหลือครึ่งเดียว</div>
-        <div class="hi"><b>🗺 แผนที่ &amp; บอส</b>7 ชั้น 5 บอส (👑 วรรณยุกต์ · 🪞 กระจก · 👁️ ล่องหน · 🔄 สลับแป้น · 👯 แฝด)</div>
+        <div class="hi"><b>🗺 แผนที่ &amp; บอส</b>7 ชั้น 5 บอส (👸 วรรณยุกต์ · 🪞 กระจก · 👁️ ล่องหน · 🤡 สลับแป้น · 👯 แฝด)</div>
         <div class="hi"><b>🪙 เหรียญ &amp; 💎 ศาลเจ้า</b>ช้อปที่ร้านเหมียวมิ และนำเศษคริสตัลไปอัปเกรดถาวร</div>
         <div class="hi"><b>ก่ ภาษาไทย &amp; ⏸ หยุดเกม</b>วรรณยุกต์สลับลำดับได้ · กด <kbd>Esc</kbd> เพื่อเล่นต่อ เล่นใหม่ หรือกลับ Lobby</div>
         <div class="hi"><b>🎮 โหมดอื่น</b>ฝึกซ้อม (ไม่มีใครตาย) · ไม่จบ ♾ (ด่านยากขึ้นเรื่อยๆ) · ท้าบอส · ดวลออนไลน์กับเพื่อนด้วยรหัสห้อง 3 คำ</div>
@@ -1434,7 +1463,7 @@ body.hud5 #tourTip .tb .nx{border-color:#f0abfc}
       <div class="shopbody">
         <div class="npc"><canvas id="shopCat" width="139" height="178" aria-label="เหมียวมิ"></canvas><div class="bubble" id="shopSay"></div></div>
         <div class="shoplist">
-          <div class="srows" id="shopCards"></div>
+          <div class="shelf" id="shopCards"></div>
           <div class="shopft"><div class="coins" id="shopCoins"></div><div class="shopact" id="shopAct"></div></div>
           <div class="shophint">พิมพ์คำในกรอบดำเพื่อซื้อ (หรือคลิก)</div>
         </div>
@@ -1526,27 +1555,15 @@ body.hud5 #tourTip .tb .nx{border-color:#f0abfc}
 
 <script src="sprites.js"></script>
 <script src="vendor/pixelfx.js"></script>
+<script src="icons.js"></script>
 <script>
 'use strict';
-// ไอคอนธาตุพิกเซล 12×12 สำหรับช่องคำ (HUD v5) (ตัวอักษร = สีในพาเลต, '.' = โปร่งใส) → ตัวแปร CSS --ic-*
-(() => {
-  const ICONS = {
-    fire: [{ o: '#5c1a0a', r: '#e8432e', y: '#ffc23a', w: '#fff3c4' }, ['.....o......', '....oro.....', '....orro....', '...orrro.o..', '..orryrooro.', '..orryyrrro.',
-      '.orryyyyrro.', '.orryywyyro.', '.oryywwyyro.', '.oryywwyyro.', '..oryyyyro..', '...oooooo...']],
-    water: [{ o: '#0b3554', b: '#3ab4f2', d: '#1574b8', w: '#e0f4ff' }, ['.....oo.....', '....obbo....', '....obbo....', '...obbbbo...', '..obwbbbbo..', '..obwbbbbo..',
-      '.obwbbbbbbo.', '.obwbbbbbdo.', '.obbbbbbbdo.', '..obbbbbdo..', '...oddddo...', '....oooo....']],
-    wind: [{ o: '#0f3d22', g: '#45d16e', l: '#c8f7d6' }, ['............', '.ooooooo....', 'ogllllggo...', '.ooooooggo..', '........ogo.', '..ooooooogo.',
-      '.ogllllgggo.', '..oooooooo..', '....ooooo...', '...ollgggo..', '....ooooo...', '............']],
-    skull: [{ o: '#1f0a0a', w: '#f5f5f4', g: '#a8a29e', r: '#ef4444' }, ['...oooooo...', '..owwwwwwo..', '.owwwwwwwwo.', '.owwwwwwwwo.', '.owrowworwo.', '.owoowwoowo.',
-      '.owwwoowwwo.', '..owwwwwwo..', '...owgwgwo..', '...owgwgwo..', '....ooooo...', '............']]
-  };
-  for (const k in ICONS) {
-    const [pal, rows] = ICONS[k]; let r = '';
-    rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) r += `<rect x='${x}' y='${y}' width='1' height='1' fill='${pal[c]}'/>`; }));
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'>${r}</svg>`;
-    document.documentElement.style.setProperty('--ic-' + k, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
-  }
-})();
+// ไอคอนธาตุพิกเซลสำหรับช่องคำ (HUD v5) มาจากชุดไอคอนพิกเซลใน icons.js → ตัวแปร CSS --ic-*
+// และเปลี่ยน emoji ทุกตัวที่เกมพิมพ์ออกจอเป็นไอคอนพิกเซล (PXI.watch)
+Object.entries({ fire: '🔥', water: '💧', wind: '🌪', skull: '☠' })
+  .forEach(([k, e]) => document.documentElement.style.setProperty('--ic-' + k, `url("${PXI.url(e)}")`));
+document.documentElement.style.setProperty('--ic-kb', `url("${PXI.url('⌨')}")`);
+PXI.watch(document.body);
 /* ================= Data ================= */
 const WORDS = {
   th: {
@@ -1630,7 +1647,7 @@ const ENEMIES = [
       en: { s: ['Oni','Cut','Red','Axe','Ow!','Ki','Zen','Ash','Fox','Hex','Rex','Jab'],
             m: ['Blade','Katana','Shogun','Tiger','Ronin','Ninja','Daimyo','Kendo','Sensei','Dojo','Kabuki','Tengu','Raiden','Kunai'],
             l: ['RedBlade','ShadowStep','KatanaSlash','ThunderBolt','IronMask','BloodMoon','SteelFang','CrimsonEdge','DragonFist','IronWill','NightRaid','StormRider','FireLotus'] } } },
-  { id: 'queen', boss: true, elem: 'wind', name: 'ราชินีวรรณยุกต์', icon: '👑', sprite: 'queen', hp: 230, dmg: 1.25, idle: 1, charge: 1,
+  { id: 'queen', boss: true, elem: 'wind', name: 'ราชินีวรรณยุกต์', icon: '👸', sprite: 'queen', hp: 230, dmg: 1.25, idle: 1, charge: 1,
     trait: { th: 'บอส · วรรณยุกต์และสระบน/ล่าง · เลือดต่ำกว่าครึ่งจะโกรธ', en: "บอส · เครื่องหมาย ' ! ? · เลือดต่ำกว่าครึ่งจะโกรธ" },
     def: { th: ['ป้อง','ห้าม','ต้าน','เบี่ยง'], en: ["don't", 'stop!', 'nope!', 'halt!'] },
     words: {
@@ -1660,7 +1677,7 @@ const ENEMIES = [
       en: { s: ['fade','mist','blur','veil','haze','hide','ghost','void','wisp','dark','dim','vanish'],
             m: ['shadow','stealth','unseen','mirage','shroud','silent','flicker','specter','whisper','eclipse','vanish','hollow'],
             l: ['invisible','disappear','moonlight','nightfall','silhouette','afterimage','ethereal','oblivion'] } } },
-  { id: 'jester', boss: true, bossMech: 'swap', elem: 'fire', name: 'ตัวตลกสลับแป้น', icon: '🔄', sprite: 'jester', hp: 235, dmg: 1.15, idle: 1.05, charge: 1.05,
+  { id: 'jester', boss: true, bossMech: 'swap', elem: 'fire', name: 'ตัวตลกสลับแป้น', icon: '🤡', sprite: 'jester', hp: 235, dmg: 1.15, idle: 1.05, charge: 1.05,
     trait: { th: 'บอสสลับแป้น · สลับปุ่ม 2 ตัวกลางไฟต์! ดูแถบสีเขียวด้านบน', en: 'Key-Swap Boss · Swaps 2 keys mid-fight! Watch the green banner' },
     def: { th: ['ตั้งสติ','ปัด','รับ','หลบ'], en: ['calm', 'block', 'parry', 'dodge'] },
     words: {
@@ -1693,7 +1710,7 @@ const UPGRADES = [
   { id: 'hpmax',   icon: '❤', name: 'เลือดเหล็ก',    desc: 'HP สูงสุด +25 และฟื้น 25', apply: (m, R) => { R.pmax += 25; R.php += 25; } },
   { id: 'heal',    icon: '🍵', name: 'ชาสมุนไพร',    desc: 'ฟื้น HP 50% ของเลือดสูงสุด', cond: R => R.php < R.pmax * 0.8, apply: (m, R) => { R.php = Math.min(R.pmax, R.php + R.pmax * 0.5); } },
   { id: 'counter', icon: '⚡', name: 'สวนกลับทอง',   desc: 'ช่วงสวนกลับยาวขึ้น 0.2 วิ · หลังสวนกลับ คำต่อไป ×2.5 (เดิม ×2)', apply: m => { m.counterWin += 0.2; m.counterMult += 0.5; } },
-  { id: 'ult',     icon: '✦', name: 'จิตรวมพลัง',    desc: 'เกจท่าไม้ตายขึ้นเร็วขึ้น 40%', apply: m => m.ultGain += 0.4 },
+  { id: 'ult',     icon: '✨', name: 'จิตรวมพลัง',    desc: 'เกจท่าไม้ตายขึ้นเร็วขึ้น 40%', apply: m => m.ultGain += 0.4 },
   { id: 'stam',    icon: '💨', name: 'ลมหายใจยาว',   desc: 'พิมพ์แล้ว Stamina ลดลงแค่ครึ่งเดียว', once: true, apply: m => m.stamCost *= 0.5 },
   { id: 'leech',   icon: '🩸', name: 'ดูดพลัง',      desc: 'ทุกคำที่โจมตีโดน ฟื้น HP 1', apply: m => m.leech += 1 },
   { id: 'combo',   icon: '🔗', name: 'โซ่คอมโบ',     desc: 'คอมโบคูณได้สูงสุด ×4 (เดิม ×3)', once: true, apply: m => m.comboCap = 30 }
@@ -1873,10 +1890,10 @@ function mapSVG(opts) {
    บทของศัตรู/คีย์บอท: กด Enter (หรือคลิก) เพื่อไปต่อ · บทของไอริน: ต้องพิมพ์ประโยคเอง
    ท้ายฉากเลือกท่าที (พิมพ์) ได้โบนัสต่างกัน · Esc = ข้ามไปที่ตัวเลือก */
 const SPEAKER = {
-  queen:   ['👑 ราชินีวรรณยุกต์', '#f0abfc'],
+  queen:   ['👸 ราชินีวรรณยุกต์', '#f0abfc'],
   mirror:  ['🪞 จอมกระจกเงา', '#7dd3fc'],
   phantom: ['👁️ ภูตล่องหน', '#5eead4'],
-  jester:  ['🔄 ตัวตลกสลับแป้น', '#bef264'],
+  jester:  ['🤡 ตัวตลกสลับแป้น', '#bef264'],
   twins:   ['👯 แฝดอัคคี & วารี', '#fde047'],
   robo:    ['🤖 คีย์บอท', '#67e8f9'],
   me:      ['⌨ ไอริน (คุณ)', '#fbbf24'],
@@ -2246,7 +2263,7 @@ const PERKS = [
   { id: 'hp',     icon: '❤', name: 'หัวใจนักสู้',   desc: 'HP สูงสุดเริ่มต้น +10',            max: 3, cost: 20, w: { th: 'ใจ', en: 'heart' } },
   { id: 'coin',   icon: '🪙', name: 'ถุงเงินติดตัว', desc: 'เริ่มรันพร้อมเหรียญ +15',          max: 3, cost: 25, w: { th: 'ทอง', en: 'gold' } },
   { id: 'heal',   icon: '🍵', name: 'ลมหายใจสงบ',   desc: 'ฟื้นเลือดระหว่างไฟต์ +5%',         max: 2, cost: 30, w: { th: 'ยา', en: 'tea' } },
-  { id: 'ult',    icon: '✦', name: 'จิตตื่นรู้',      desc: 'เริ่มไฟต์ด้วยเกจท่าไม้ตาย +20%',  max: 2, cost: 30, w: { th: 'พลัง', en: 'power' } },
+  { id: 'ult',    icon: '✨', name: 'จิตตื่นรู้',      desc: 'เริ่มไฟต์ด้วยเกจท่าไม้ตาย +20%',  max: 2, cost: 30, w: { th: 'พลัง', en: 'power' } },
   { id: 'card',   icon: '🃏', name: 'ตาที่สาม',      desc: 'การ์ดอัปเกรดให้เลือก 4 ใบ (เดิม 3)', max: 1, cost: 80, w: { th: 'ไพ่', en: 'card' } },
   { id: 'dice',   icon: '🎲', name: 'ลูกเต๋าเหมียว', desc: 'สุ่มของในร้านครั้งแรกฟรี',          max: 1, cost: 40, w: { th: 'ลูกเต๋า', en: 'dice' } },
   { id: 'revive', icon: '🪽', name: 'ขนนกฟีนิกซ์',   desc: 'ตายครั้งแรกในรัน ฟื้นคืน 30% HP',   max: 1, cost: 100, w: { th: 'ฟื้น', en: 'rise' } }
@@ -4849,23 +4866,24 @@ function renderShop(rebuild) {
   if (rebuild) {
     $('#shopCards').innerHTML = SHOP.items.map((it, i) => {
       const n = R.taken[it.up.id] || 0;
-      return `<button class="upc" data-i="${i}"><div class="ic">${it.up.icon}</div><div class="tx"><div class="nm">${esc(it.up.name)}<span class="st">${n ? 'มีแล้ว ×' + n : ''}</span></div>` +
-        `<div class="ds">${esc(it.up.desc)}</div></div><div class="w"></div><div class="pr"></div></button>`;
+      return `<button class="sitem" data-i="${i}"><div class="obj">${PXI.html(it.up.icon)}</div><div class="plank"></div>` +
+        `<div class="ptag"><div class="nm">${esc(it.up.name)}</div>${n ? `<div class="st">มีแล้ว ×${n}</div>` : ''}` +
+        `<div class="ds">${esc(it.up.desc)}</div><div class="w"></div><div class="pr"></div></div></button>`;
     }).join('');
     $('#shopAct').innerHTML = `<button class="upc" data-a="roll"><div class="nm">🎲 สุ่มใหม่</div><div class="w"></div><div class="pr"></div></button>` +
       `<button class="upc" data-a="leave"><div class="nm">⛩ ออก</div><div class="w"></div></button>`;
-    $('#shopCards').querySelectorAll('.upc').forEach(b => b.onclick = () => shopDo(SHOP.items[+b.dataset.i]));
+    $('#shopCards').querySelectorAll('.sitem').forEach(b => b.onclick = () => shopDo(SHOP.items[+b.dataset.i]));
     $('#shopAct').querySelectorAll('.upc').forEach(b => b.onclick = () => shopDo(SHOP[b.dataset.a]));
   }
   const paint = (el, o, price) => {
     const m = match(SHOP.buf, o.w);
     el.querySelector('.w').innerHTML = wordHTML(o.w, o.sold ? '' : SHOP.buf);
-    if (price != null) { el.querySelector('.pr').textContent = o.sold ? 'ขายแล้ว' : `🪙 ${price}`; el.classList.toggle('poor', !o.sold && R.coins < price); }
+    if (price != null) { el.querySelector('.pr').textContent = o.sold ? '—' : `🪙 ${price}`; el.classList.toggle('poor', !o.sold && R.coins < price); }
     el.classList.toggle('sold', !!o.sold);
     el.classList.toggle('off', SHOP.buf !== '' && !m.ok);
     el.classList.toggle('lock', SHOP.buf !== '' && m.ok);
   };
-  $('#shopCards').querySelectorAll('.upc').forEach((el, i) => paint(el, SHOP.items[i], SHOP.items[i].price));
+  $('#shopCards').querySelectorAll('.sitem').forEach((el, i) => paint(el, SHOP.items[i], SHOP.items[i].price));
   paint($('#shopAct [data-a="roll"]'), SHOP.roll, SHOP.rollCost);
   paint($('#shopAct [data-a="leave"]'), SHOP.leave, null);
 }
@@ -5934,7 +5952,7 @@ renderMetaBar(); focusKB();
 
 R = newRun(); FOE = ENEMIES[0];
 FIG.E.id = FOE.sprite;
-$('#startPath').innerHTML = '<div class="legend" style="margin:0">🔨👻👹 ศัตรู · 💀 ศัตรูเก่ง · ❓ เหตุการณ์ · 🔥 จุดพัก · 🐱 ร้าน · 👑🪞👁️🔄👯 บอส — เลือกเส้นทางเองทุกชั้น</div>';
+$('#startPath').innerHTML = '<div class="legend" style="margin:0">🔨 👻 👹 ศัตรู · 💀 ศัตรูเก่ง · ❓ เหตุการณ์ · 🔥 จุดพัก · 🐱 ร้าน · 👸 🪞 👁️ 🤡 👯 บอส — เลือกเส้นทางเองทุกชั้น</div>';
 S = freshState(); [0, 1, 2].forEach(newSlotWord); renderWords();
 updatePauseBtn();
 requestAnimationFrame(loop);

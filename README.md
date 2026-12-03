@@ -107,6 +107,7 @@ python -m http.server 8000   # แล้วเปิด http://localhost:8000
 ```
 index.html      ตัวเกมทั้งหมด (HTML/CSS/JS ไฟล์เดียว)
 sprites.js      เอนจินสไปรต์พิกเซล
+icons.js        ไอคอนพิกเซล 12×12 ที่ใช้แทน emoji ทั้งเกม
 pixel.html      แกลเลอรีสไปรต์ + ฉากเดโม
 art/            ภาพหน้าเมนู · เฟรมไอริน · ศัตรู · ร้าน
 vendor/         pixelfx (MIT) bundle
