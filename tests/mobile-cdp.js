@@ -36,6 +36,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await type('ดวล'); await report('5-pvp');
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
   await type('เริ่ม'); await sleep(1500); await report('6-after-start');
+  await ev(`localStorage.setItem('typegame.tourDone','1'); if (!R || !R.map) startRun(); S.enemy.t = 999;`);
+  await report('7-fight');
+  const fightChk = await ev(`(() => {
+    const ov = (a, b) => a && b && a.width && b.width && !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    const r = s => { const e = $(s); return e && !e.hidden ? e.getBoundingClientRect() : null; };
+    return { kbOverTier: ov(r('#kbBtn'), r('#s2 .tier')) };
+  })()`);
+  console.log('fight-check', JSON.stringify(fightChk));
+  await ev(`R.coins = 100; R.map[3][0].t = 'shop'; R.at = R.map[3][0]; showShop();`);
+  await report('8-shop');
+  const shopChk = await ev(`(() => { const w = $('.shopwin').getBoundingClientRect(); return { shopH: Math.round(w.height), H: innerHeight, fits: Math.round(w.bottom) <= innerHeight + 4 }; })()`);
+  console.log('shop-check', JSON.stringify(shopChk));
   console.log('errors', JSON.stringify(errs));
   proc.kill(); process.exit(0);
 })().catch(e => { console.error(e); proc.kill(); process.exit(1); });

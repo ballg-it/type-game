@@ -21,7 +21,7 @@ function typeable(lang, t, where) {
   for (const c of chars(t)) {
     if (lang === 'th' && /[a-z]/i.test(c)) { errs.push(`${where}: "${t}" มีอักษรอังกฤษปน`); return; }
     if (lang === 'en' && /[฀-๿]/.test(c)) { errs.push(`${where}: "${t}" มีอักษรไทยปน`); return; }
-    if (!rowOf(KB[lang], c) && !(lang === 'th' && rowOf(KB_EN, c))) { errs.push(`${where}: "${t}" พิมพ์ "${c}" ไม่ได้`); return; }
+    if (!rowOf(KB[lang], c)) { errs.push(`${where}: "${t}" พิมพ์ "${c}" ไม่ได้บนแป้น ${lang.toUpperCase()}`); return; }
   }
 }
 const ROWS = { top: [0, 1], home: [2], bottom: [3] };
@@ -60,6 +60,25 @@ for (const lang of ['th', 'en']) {
   for (const b in BOSS_WORDS) checkTiers(lang, BOSS_WORDS[b][lang], `boss.${b}.${lang}`);
   ULT[lang].forEach(t => typeable(lang, t, 'ULT.' + lang));
   DEF[lang].forEach(t => typeable(lang, t, 'DEF.' + lang));
+}
+// บอสกระจกไทย: ทุกคำต้องเปลี่ยนรูปเมื่อกลับด้านทีละพยางค์
+const mirrorTh = s => {
+  const gs = [], cs = [];
+  for (const ch of s) { if (/[ัำ-ฺ็-๎]/.test(ch) && cs.length) cs[cs.length - 1] += ch; else cs.push(ch); }
+  let joinNext = false;
+  for (const c of cs) {
+    if (joinNext || ('ะาำๆ'.includes(c[0]) && gs.length)) gs[gs.length - 1].push(c);
+    else gs.push([c]);
+    joinNext = 'เแโใไ'.includes(c[0]);
+  }
+  return gs.reverse().flat().join('');
+};
+for (const tier of ['s', 'm', 'l']) {
+  for (const t of BOSS_WORDS.mirror.th[tier]) if (mirrorTh(t) === t) errs.push(`boss.mirror.th.${tier}: "${t}" กลับด้านแล้วเหมือนเดิม`);
+}
+// กองกลาง EN ไม่ควรมีตัวพิมพ์ใหญ่ (เก็บไว้เฉพาะโอนิดาบแดงใน en.shift)
+for (const tier of ['s', 'm', 'l']) {
+  for (const t of WORDS.en[tier]) if (/[A-Z]/.test(t)) errs.push(`WORDS.en.${tier}: "${t}" มีตัวพิมพ์ใหญ่ปนในกองกลาง`);
 }
 
 // ขนาดคลัง

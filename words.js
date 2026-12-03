@@ -104,8 +104,8 @@ const WORD_BANK = {
     num: {
       s: ['๑','๒','๕๕','ปี๑','ข้อ๓','เลข๙','๗','๓','๔','๖','๘','๑๐','ที่๑','บท๒','๒๐','๙๙','ม.๓','ป.๖','๒คน','๓ตัว','๕บาท','๑วัน','๗วัน','ข้อ๕','บท๙'],
       m: ['๑๒๓','๓๐บาท','ห้อง๘','฿๕๐','๒๕๖๙','ชั้น๗','๑๐๐','๗๘๙','เบอร์๕','๔โมง','รอบ๒','ข้อ๑๐','๖๐วิ','ห้อง๕','๑๒นาฬิกา','๒๔ชั่วโมง','๗วันนี้','ม.๖/๒','สาย๘','๙๐องศา',
-          '฿๒๐','๕๐%','ปี๒๕๗๐','บท๑๒','๓๖๕วัน','ซอย๙','๑กิโล','๒ลิตร','๑๐โมง','๑๕นาที'],
-      l: ['วันที่๑๙','ราคา๙๙บาท','บ้านเลขที่๗','พ.ศ.๒๕๖๙','โทร๐๘๑-๒๓๔','เวลา๑๘.๓๐','ชั้นที่๑๒','๑๐๐เปอร์เซ็นต์','ราคา๑๕๐บาท','หน้า๒๔๕','รถเมล์สาย๕๑๔','ลดราคา๕๐%','๑๒มกราคม','ทุก๒๔ชั่วโมง',
+          '฿๒๐','๕๐หน้า','ปี๒๕๗๐','บท๑๒','๓๖๕วัน','ซอย๙','๑กิโล','๒ลิตร','๑๐โมง','๑๕นาที'],
+      l: ['วันที่๑๙','ราคา๙๙บาท','บ้านเลขที่๗','พ.ศ.๒๕๖๙','โทร๐๘๑-๒๓๔','เวลา๑๘.๓๐','ชั้นที่๑๒','๑๐๐เปอร์เซ็นต์','ราคา๑๕๐บาท','หน้า๒๔๕','รถเมล์สาย๕๑๔','ลดราคา๕๐บาท','๑๒มกราคม','ทุก๒๔ชั่วโมง',
           'เลขที่๑๙/๓','ห้อง๓๐๒ชั้น๓','๕๐๐บาทถ้วน','เวลา๐๘.๑๕น.','รหัส๑๐๑๑๐','๗กิโลเมตร']
     }
   },
@@ -113,10 +113,10 @@ const WORD_BANK = {
     fight: {
       s: ['hit','jab','kick','punch','slam','bash','cut','claw','smash','stab','chop','zap','bite','grab','poke','whip','swat','rush','hook','dash','flip','thump','bonk',
           'block','dodge','parry','duck','spin','leap','lunge','sword','spear','axe','bow','mace','fist','fury','rage','raid','clash','brawl','smack','sock','pound','jolt','throw','tackle','ram'],
-      m: ['strike','thunder','dragon','falcon','hammer','cyclone','Blade','venom','Tiger','frost','impact','combo','rumble','tornado','cobra','phoenix','raptor','storm','blaze','spear','arrow','comet','ember','glacier','jaguar','mantis',
+      m: ['strike','thunder','dragon','falcon','hammer','cyclone','blade','venom','tiger','frost','impact','combo','rumble','tornado','cobra','phoenix','raptor','storm','blaze','spear','arrow','comet','ember','glacier','jaguar','mantis',
           'warrior','knight','samurai','archer','battle','armor','shield','helmet','dagger','cannon','castle','fortress','quake','volcano','meteor','monster','demon','titan','golem','griffin','kraken','hydra','wyvern','wolfpack',
           'charge','assault','counter','finisher','breaker','crusher'],
-      l: ['lightning','uppercut','hurricane','earthquake','Thunderbolt','firestorm','avalanche','meteorite','Shadowstep','whirlwind','roundhouse','supernova','dropkick','thunderclap','headbutt','shockwave','typhoon','bulldozer','juggernaut','blizzard','wildfire','powerhouse',
+      l: ['lightning','uppercut','hurricane','earthquake','thunderbolt','firestorm','avalanche','meteorite','shadowstep','whirlwind','roundhouse','supernova','dropkick','thunderclap','headbutt','shockwave','typhoon','bulldozer','juggernaut','blizzard','wildfire','powerhouse',
           'battleaxe','spinkick','flyingknee','backhand','crossbow','catapult','battlefield','warlord','champion','gladiator','berserker','dragonfire','stormbreaker','skyfall','sunstrike','moonblade','ironclad','firewall','groundpound',
           'knockout','takedown','haymaker','powerbomb']
     },
@@ -182,7 +182,7 @@ const WORD_BANK = {
 /* คำธีมของบอสพิเศษ (ใช้แทน words ของบอสตัวนั้น) */
 const BOSS_WORDS = {
   mirror: {
-    th: { s: ['เงา','แก้ว','แสง','คม','ดาบ','ลม','ฟ้า','ดาว','ไฟ','น้ำ','มนต์','ภาพ','ส่อง','วาว','เพชร','จันทร์','ฉาย','เลนส์','ขอบ','กลับ','พราว','ใส','รุ้ง','เงิน','แวว'],
+    th: { s: ['เงาดำ','แก้ว','แสง','คม','ดาบ','ลม','กรอบ','ดาว','บาน','หักเห','มนต์','ภาพ','ส่อง','วาว','เพชร','จันทร์','ฉาย','เลนส์','ขอบ','กลับ','พราว','ใสวาว','รุ้ง','เงิน','แวว'],
           m: ['กระจก','สะท้อน','ผลึก','แสงจันทร์','เงามืด','มิติ','มายา','แก้วตา','ประกาย','ดาบเงิน','คริสตัล','ห้วงฝัน','เพชรพลอย','แสงรุ้ง','กลับด้าน','ซ้ายเป็นขวา','ส่องกระจก','ผิวน้ำ','แวววาว','ระยิบระยับ','ใสกระจ่าง','ภาพลวง','ฝาแฝดเงา','แสงเงิน','กระจกแตก'],
           l: ['กระจกเงา','ภาพสะท้อน','ประตูมิติ','ผลึกน้ำแข็ง','แสงสะท้อน','เงาในกระจก','มนต์มายา','ดาบผลึกแก้ว','วังกระจกเงิน','ภาพลวงตาซ้อนกัน','เงาสะท้อนผิวน้ำ','กระจกแตกเป็นเสี่ยง','แสงรุ้งหักเห','ห้องกระจกร้อยบาน','มิติคู่ขนาน','เพชรเม็ดงาม'] },
     en: { s: ['flip','echo','glow','twin','lens','ray','ice','dim','gem','beam','pure','mist','shine','gleam','glint','clear','pane','pool','sheen','flash','opal','pearl','rim','back','show'],
@@ -239,7 +239,7 @@ function mergeTiers(...cats) {
 }
 const WORDS = {
   th: mergeTiers(...['fight', 'daily', 'top', 'home', 'bottom', 'shift', 'tone'].map(k => WORD_BANK.th[k])),
-  en: mergeTiers(...['fight', 'daily', 'top', 'home', 'bottom', 'shift'].map(k => WORD_BANK.en[k]))
+  en: mergeTiers(...['fight', 'daily', 'top', 'home', 'bottom'].map(k => WORD_BANK.en[k]))
 };
 
 /* ---------- กันคำซ้ำข้ามไฟต์ ----------
