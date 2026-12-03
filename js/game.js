@@ -27,7 +27,10 @@ const ELEMENTS = {
 const ELEM_KEYS = ['fire', 'water', 'wind'];
 function elemMult(atk, def) {
   if (!atk || !def || !ELEMENTS[atk] || !ELEMENTS[def]) return 1;
-  if (ELEMENTS[atk].beats === def) return (R && R.mod && R.mod.elemMult) || 1.5;
+  if (ELEMENTS[atk].beats === def) {
+    const base = (R && R.mod && R.mod.elemMult) || 1.5;
+    return activeEndlessMod()?.id === 'chaos' ? Math.max(base, 2.2) : base;
+  }
   if (ELEMENTS[def].beats === atk) return 0.75;
   return 1;
 }
@@ -66,6 +69,29 @@ const ENEMIES = [
     words: BOSS_WORDS.twins }
 ];
 const BOSS_IDS = ENEMIES.filter(e => e.boss).map(e => e.id);
+// บอสสุดท้าย (True Final Boss) — พิมพ์ผิดบอสฟื้นเลือด + ครึ่งหลอดเข้าสู่ประกาศิตประโยคต่อเนื่อง
+const FINAL_BOSS = {
+  id: 'overlord', boss: true, finalBoss: true, bossMech: 'final', elem: 'fire',
+  name: 'จักรพรรดิไร้เสียง', icon: '👑', sprite: 'overlord', hp: 310, dmg: 1.3, idle: 0.95, charge: 0.96,
+  trait: {
+    th: 'บอสสุดท้าย · พิมพ์ผิดบอสฟื้นเลือด (+6/+8 HP) · ครึ่งหลอดเข้าสู่ประกาศิตต่อเนื่อง!',
+    en: 'Final Boss · Mistakes heal the boss (+6/+8 HP) · Below 50% HP unleashes Final Decree!'
+  },
+  def: { th: ['ต้านทาน','ปัดป้อง','ทลายเงา','ตั้งมั่น'], en: ['resist', 'shatter', 'steady', 'endure'] },
+  words: BOSS_WORDS.overlord
+};
+const findEnemy = id => id === 'overlord' ? FINAL_BOSS : ENEMIES.find(e => e.id === id);
+
+/* ================= กฎพิเศษโหมด Endless (หมุนเวียนทุก 5 ด่าน ตั้งแต่ด่าน 6) ================= */
+const ENDLESS_MODS = [
+  { id: 'blitz', icon: '⚡', name: 'พายุสปีด', desc: 'ศัตรูชาร์จไวขึ้น 20% · คอมโบ +2/คำ · เกจท่าไม้ตาย +30%' },
+  { id: 'glass', icon: '💎', name: 'ดาบแก้ว', desc: 'ดาเมจทั้งสองฝั่ง ×1.5 (ตีแรงสะใจ พลาดกันเจ็บหนัก!)' },
+  { id: 'long',  icon: '📜', name: 'คัมภีร์ยาว', desc: 'เน้นคำยาวขึ้น · ดาเมจ +25% · เหรียญ +30%' },
+  { id: 'vamp',  icon: '🩸', name: 'คำสาปเลือด', desc: 'ตีโดนฟื้น HP +2 · พิมพ์ผิดเสีย HP 2 (ไม่ถึงตาย)' },
+  { id: 'parry', icon: '🛡️', name: 'สังเวียนสวนกลับ', desc: 'ช่วงทอง +0.3 วิ · บัฟสวนกลับ ×3 · ตีปกติ −15%' },
+  { id: 'chaos', icon: '🌪️', name: 'คลื่นธาตุแปรปรวน', desc: 'ธาตุแพ้ทาง ×2.2 · ศัตรูสลับธาตุทุกครั้งที่โดนแพ้ทาง' }
+];
+const activeEndlessMod = () => (R && R.endless && R.endlessMod) ? ENDLESS_MODS.find(m => m.id === R.endlessMod) || null : null;
 
 /* ================= Run: upgrades ================= */
 const UPGRADES = [
@@ -112,7 +138,8 @@ const upPrice = u => u.once ? 50 : 40;
 // เหรียญจากไฟต์: ฐาน + โบนัสความแม่น + คอมโบสูงสุด + สวนกลับ (เล่นเก่ง = ได้เยอะ)
 function fightCoins(st, maxCombo) {
   const acc = st.correct + st.errors ? st.correct / (st.correct + st.errors) : 1;
-  return 12 + (acc >= .97 ? 12 : acc >= .9 ? 6 : 0) + Math.min(15, Math.floor(maxCombo / 2)) + st.counters * 3 + (FOE.boss ? 20 : 0) + (FOE.elite ? 15 : 0);
+  const base = 12 + (acc >= .97 ? 12 : acc >= .9 ? 6 : 0) + Math.min(15, Math.floor(maxCombo / 2)) + st.counters * 3 + (FOE.boss ? 20 : 0) + (FOE.elite ? 15 : 0);
+  return activeEndlessMod()?.id === 'long' ? Math.round(base * 1.3) : base;
 }
 /* ---------- แผนที่แตกทาง ---------- */
 const NODE = {
@@ -166,14 +193,14 @@ function genMap() {
   return L;
 }
 function makeFoe(nd) {
-  const base = ENEMIES.find(e => e.id === nd.foe);
+  const base = findEnemy(nd.foe);
   if (nd.t === 'boss') return { ...base };
   const el = nd.t === 'elite', sc = 1 + 0.07 * nd.layer;
   return { ...base, hp: Math.round(base.hp * sc * (el ? 1.25 : 1)), dmg: base.dmg * (1 + 0.03 * nd.layer) * (el ? 1.2 : 1),
     idle: base.idle * (el ? 0.9 : 1), elite: el, name: (el ? 'ยอด' : '') + base.name };
 }
-const nodeName = nd => nd.foe ? (nd.t === 'elite' ? 'ยอด' : '') + ENEMIES.find(e => e.id === nd.foe).name : NODE[nd.t].name;
-const nodeIcon = nd => (nd.t === 'fight' || nd.t === 'boss') && nd.foe ? ENEMIES.find(e => e.id === nd.foe).icon : NODE[nd.t].icon;
+const nodeName = nd => nd.foe ? (nd.t === 'elite' ? 'ยอด' : '') + (findEnemy(nd.foe)?.name || '') : NODE[nd.t].name;
+const nodeIcon = nd => (nd.t === 'fight' || nd.t === 'boss') && nd.foe ? (findEnemy(nd.foe)?.icon || '👑') : NODE[nd.t].icon;
 function trailHTML() {
   if (R.endless) return R.trail.slice(-6).map((nd, i, a) => `<span class="node ${i === a.length - 1 ? 'cur' : 'done'}">${nodeIcon(nd)} ${nd.layer + 1}</span>`).join('<i>›</i>');
   const t = R.trail.map((nd, i) => `<span class="node ${i === R.trail.length - 1 ? 'cur' : 'done'}">${nodeIcon(nd)} ${esc(nodeName(nd))}</span>`);
@@ -263,19 +290,34 @@ function mapSVG(opts) {
    บทของศัตรู/คีย์บอท: กด Enter (หรือคลิก) เพื่อไปต่อ · บทของไอริน: ต้องพิมพ์ประโยคเอง
    ท้ายฉากเลือกท่าที (พิมพ์) ได้โบนัสต่างกัน · Esc = ข้ามไปที่ตัวเลือก */
 const SPEAKER = {
+  bandit:  ['🔨 โจรค้อนคีย์', '#fbbf24'],
   queen:   ['👸 ราชินีวรรณยุกต์', '#f0abfc'],
   mirror:  ['🪞 จอมกระจกเงา', '#7dd3fc'],
   phantom: ['👁️ ภูตล่องหน', '#5eead4'],
   jester:  ['🤡 ตัวตลกสลับแป้น', '#bef264'],
   twins:   ['👯 แฝดอัคคี & วารี', '#fde047'],
+  overlord:['👑 จักรพรรดิไร้เสียง', '#fb7185'],
   robo:    ['🤖 คีย์บอท', '#67e8f9'],
   me:      ['⌨ ไอริน (คุณ)', '#fbbf24'],
-  nar:     ['📜 บทส่งท้าย', '#e9d5ff']
+  nar:     ['📜 บทบรรยาย', '#e9d5ff']
 };
-/* ---------- ฉากจบหลังชนะบอส ---------- */
+const SPEAKER_PITCH = {
+  robo: 880, me: 620, nar: 420, bandit: 260,
+  queen: 360, mirror: 480, phantom: 540, jester: 680, twins: 390, overlord: 220
+};
+const BOSS_SUB = {
+  queen:   'ผู้ขโมยเสียงสูงต่ำแห่งนครนีออน',
+  mirror:  'ภาพสะท้อนลวงตาแห่งห้องโถงกระจก',
+  phantom: 'เงาในสายหมอกที่ลบเลือนทุกถ้อยคำ',
+  jester:  'จอมป่วนผู้สลับสายแป้นพิมพ์กลางศึก',
+  twins:   'คู่พิฆาตสองธาตุ — อัคคีและวารี',
+  overlord:'ราชาผู้กลืนกินเสียงและถ้อยคำบนยอดหอคอย'
+};
+/* ---------- ฉากจบหลังชนะบอส (3 แบบ รวมฉากจบแท้จากบอสสุดท้าย) ---------- */
 const ENDINGS = {
   friend: { icon: '🤝', name: 'มิตรภาพ', desc: 'ราชินีกลายเป็นผู้ปกป้องวรรณยุกต์' },
-  seal:   { icon: '🔒', name: 'ผู้พิทักษ์', desc: 'ผนึกราชินี แล้วไอรินเฝ้าวรรณยุกต์เอง' }
+  seal:   { icon: '🔒', name: 'ผู้พิทักษ์', desc: 'ผนึกราชินี แล้วไอรินเฝ้าวรรณยุกต์เอง' },
+  true:   { icon: '👑', name: 'ตำนานแห่งคีย์บอร์ด', desc: 'โค่นจักรพรรดิไร้เสียงและคืนเสียงทั้งเมืองอย่างแท้จริง' }
 };
 function clearStageFx() {
   if (typeof fxLive !== 'undefined') { fxLive.length = 0; fxCharge = null; fxECharge = null; }
@@ -283,13 +325,71 @@ function clearStageFx() {
   $('#banner').classList.remove('show');
   $('#toast').classList.remove('show');
 }
+function showCineCard(card) {
+  const el = $('#cineCard');
+  if (!el) return;
+  if (!card) { el.hidden = true; return; }
+  el.style.setProperty('--cc', card.color || '#c084fc');
+  $('#ccTag').textContent = card.tag || '';
+  $('#ccTitle').textContent = card.title || '';
+  $('#ccSub').textContent = card.sub || '';
+  el.hidden = false;
+}
 function hideCineUI() {
   $('#story').hidden = true;
+  showCineCard(null);
   document.body.classList.remove('cine');
   arena.classList.remove('cine');
 }
+/* ---------- องก์ที่ 1: บทเปิดเรื่อง (Act I — ต่อยอดจาก docs/cutscenes-stash.js) ---------- */
+function openingScript() {
+  return [
+    { who: 'nar', bg: 'street', mood: 'night', hideP: true, hideE: true,
+      card: { tag: 'ACT I · บทเปิดเรื่อง', title: 'ค่ำคืนที่เสียงหายไป', sub: 'นครนีออน — หอคอยแป้นพิมพ์ 7 ชั้น', color: '#c084fc' },
+      t: 'นครนีออนเคยสว่างไสวด้วยเสียงพิมพ์และถ้อยคำ... จนกระทั่งค่ำคืนหนึ่ง เสียงวรรณยุกต์ทุกตัวพลันหายไปจากเมือง' },
+    { who: 'queen', foeId: 'queen', bg: 'boss', hideP: true, hideE: false, eFromX: 280, eTargetX: 222, mood: 'vortex', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, sfx: 'ult', card: null,
+      t: 'ไม้เอก ไม้โท ไม้ตรี ไม้จัตวา... ข้าจะยึดเสียงสูงต่ำทั้งหมดไว้แต่เพียงผู้เดียว! เมืองนี้จะต้องไร้เสียงตลอดกาล!' },
+    { who: 'robo', bg: 'street', hideP: false, pFromX: -12, pTargetX: 96, hideE: true, mood: 'night', fx: null, p: 'idle', sfx: 'warn',
+      t: 'บี๊บ!! แจ้งเตือนฉุกเฉิน! ราชินีวรรณยุกต์ส่งสมุนยึดหอคอยครบทั้ง 7 ชั้นแล้ว... ไอริน มีแค่เธอที่ยังพิมพ์ได้!' },
+    { who: 'me', bg: 'street', hideP: false, hideE: false, foeId: 'bandit', eFromX: 345, eTargetX: 228, mood: 'clash', p: 'attack',
+      say: { th: 'คืนเสียงมา', en: 'take it back' } },
+    { who: 'bandit', bg: 'street', mood: 'clash', p: 'idle', e: 'charge', flash: 'white', shake: true, sfx: 'counter',
+      t: 'เฮ้ย! นักพิมพ์ตัวจ้อยคิดจะฝ่าด่านแรกขึ้นหอคอยเรอะ? ลองผ่านค้อนคีย์ของข้าไปก่อนเถอะ!' }
+  ];
+}
+/* ---------- องก์ที่ 2: ครึ่งทางชั้น 4 (Act II) ---------- */
+function midScript(bossId) {
+  const b = findEnemy(bossId) || ENEMIES.find(e => e.boss);
+  const taunt = {
+    queen:   'หึ... ฝ่ามาได้ถึงครึ่งหอคอยแล้วหรือ? วังวรรณยุกต์ของข้ารออยู่ชั้นบนสุด เข้ามาสิ!',
+    mirror:  'ภาพสะท้อนของเจ้าเริ่มสั่นไหวแล้วนะ นักพิมพ์... อีกไม่นานเราจะได้พบกันในห้องโถงกระจก',
+    phantom: 'หมอกกำลังหนาขึ้นเรื่อยๆ... คิดหรือว่าความจำของเจ้าจะพาไปถึงยอดหอคอยได้?',
+    jester:  'ฮิๆ เก่งเหมือนกันนี่นา! รีบขึ้นมาเลย ข้าเตรียมสลับสายคีย์บอร์ดรอไว้แล้ว!',
+    twins:   'สัมผัสได้ถึงความร้อนและสายน้ำไหม? อัคคีและวารีรอทดสอบเจ้าอยู่ที่ชั้นบน!'
+  }[b.id] || 'อีกไม่กี่ชั้นก็จะถึงยอดหอคอยแล้ว... เตรียมตัวให้พร้อม!';
+  return [
+    { who: 'nar', bg: 'street', mood: 'ominous', hideP: false, hideE: true, pTargetX: 96,
+      card: { tag: 'ACT II · เขตชั้นใน', title: 'เงามืดเหนือหอคอย', sub: 'ครึ่งทางสู่ยอดหอคอยแป้นพิมพ์', color: '#f472b6' },
+      t: 'ไอรินก้าวเข้าสู่เขตชั้นในของหอคอยนีออน แสงไฟกะพริบถี่ขึ้น... คลื่นพลังของบอสแผ่ลงมาจากชั้นบนสุด' },
+    { who: 'robo', mood: 'ominous', hideE: true, p: 'block', sfx: 'warn', card: null,
+      t: `บี๊บ! ตรวจพบศัตรูระดับสูงและคำหลอกมากขึ้น! อีกไม่กี่ชั้นก็จะถึงห้องโถงของ${b.name}แล้วนะไอริน!` },
+    { who: b.id, foeId: b.id, bg: 'boss', hideE: false, eFromX: 340, eTargetX: 235, mood: 'vortex', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, sfx: 'ult',
+      t: taunt },
+    { who: 'me', mood: 'clash', p: 'attack', say: { th: 'ไม่ถอยหรอก', en: 'never yield' } }
+  ];
+}
+/* ---------- องก์ที่ 4: ฉากจบหลังชนะบอสชั้น 7 (Act IV) + ทางแยกสู่บอสสุดท้าย ---------- */
 function endingScript() {
   const first = !META.wins, close = R.php < R.pmax * 0.25;
+  const trueOpt = {
+    icon: '👑', name: 'ไล่ล่าต้นตอ', desc: 'บุกยอดหอคอยสู่บอสสุดท้าย: จักรพรรดิไร้เสียง (+ฟื้น HP 50% · ปลดล็อกฉากจบแท้)',
+    say: { th: 'ตามล่า', en: 'pursue' }, ending: 'trueRoute', p: 'attack',
+    then: [
+      { who: 'robo', mood: 'eclipse', sfx: 'warn', t: 'บี๊บ!! ตรวจพบสัญญาณมืดเหนือห้องโถงนี้ขึ้นไปอีกชั้น... มีใครบางคนอยู่เบื้องหลังคำสาปทั้งหมด!' },
+      { who: 'overlord', foeId: 'overlord', bg: 'boss', eFromX: 320, eTargetX: 228, mood: 'eclipse', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, sfx: 'ult',
+        t: 'น่าทึ่งมาก นักพิมพ์... ถ้าอยากคืนเสียงให้เมืองนี้อย่างแท้จริง ก็ขึ้นมาเผชิญหน้ากับข้าบนบัลลังก์ไร้เสียงสิ!' }
+    ]
+  };
   if (FOE.id !== 'queen') {
     const id = FOE.id;
     const fall = {
@@ -297,26 +397,28 @@ function endingScript() {
       phantom: 'แม้ไร้ร่าง... เจ้ายังจำทุกคำได้ไม่ผิดเพี้ยน... น่าทึ่งนักพิมพ์...',
       jester:  'ฮะๆ! สลับแป้นตั้งหลายรอบยังไม่หลงกลอีกหรือ? ยอมแพ้เลยจ้า!',
       twins:   'ทั้งอัคคีและวารี... พ่ายแพ้พร้อมกัน! จังหวะนิ้วของเจ้ารวดเร็วเกินคาด!'
-    }[id];
+    }[id] || 'พลังของข้า... ถูกทำลายลงแล้ว...';
     const L = [
-      { who: id, t: fall },
-      { who: 'robo', fx: 'glyphs', t: `บี๊บ! ปลดปล่อยพลังจาก${FOE.name}เรียบร้อย! ระบบแป้นพิมพ์กลับสู่สภาวะปกติแล้ว` }
+      { who: id, mood: 'dawn', card: { tag: 'ACT IV · บทส่งท้าย', title: 'เสียงที่หวนคืน', sub: `หลังโค่น${FOE.name}`, color: '#fbbf24' }, t: fall },
+      { who: 'robo', mood: 'dawn', fx: 'glyphs', card: null, t: `บี๊บ! ปลดปล่อยพลังจาก${FOE.name}เรียบร้อย! ระบบแป้นพิมพ์กลับสู่สภาวะปกติแล้ว` }
     ];
     if (close) L.push({ who: 'robo', t: 'เลือดเหลือนิดเดียวเอง... แต่ผ่านมาได้อย่างเท่!' });
     L.push(
       { who: 'me', choice: [
         { icon: '🤝', name: 'จับมือ', desc: 'ชวนมาร่วมฝึกนักพิมพ์รุ่นใหม่', say: { th: 'ให้อภัย', en: 'forgive' }, ending: 'friend', then: [
           { who: id, t: 'หึ... ถ้าเจ้าว่าอย่างนั้น ครั้งหน้าข้าจะช่วยทดสอบนักพิมพ์คนอื่นแทนก็แล้วกัน' },
-          { who: 'nar', t: `ไอรินและ${FOE.name}กลายเป็นคู่ซ้อมแห่งนครนีออน เสียงแป้นพิมพ์ดังก้องไปด้วยความหวัง` }] },
+          { who: 'nar', mood: 'dawn', t: `ไอรินและ${FOE.name}กลายเป็นคู่ซ้อมแห่งนครนีออน เสียงแป้นพิมพ์ดังก้องไปด้วยความหวัง` }] },
         { icon: '🔒', name: 'ผนึก', desc: 'ผนึกพลังไว้ในแป้นพิมพ์', say: { th: 'ผนึก', en: 'seal' }, ending: 'seal', then: [
           { who: 'robo', t: 'กำลังผนึกข้อมูลบอสเข้าสู่คลัง... ๓... ๒... ๑... เรียบร้อย!' },
-          { who: 'nar', t: `ไอรินปราบ${FOE.name}และปกป้องแป้นพิมพ์แห่งนครนีออนไว้ได้อีกครั้ง` }] }] }
+          { who: 'nar', mood: 'dawn', t: `ไอรินปราบ${FOE.name}และปกป้องแป้นพิมพ์แห่งนครนีออนไว้ได้อีกครั้ง` }] },
+        trueOpt] }
     );
     return L;
   }
   const L = [
-    { who: 'queen', t: 'ไม่... ไม่จริง... นิ้วของเจ้าเร็วกว่าเสียงวรรณยุกต์ของข้าอีกหรือ...' },
-    { who: 'robo', fx: 'glyphs', t: 'บี๊บ! ตรวจพบวรรณยุกต์ไหลกลับคืนสู่นครนีออน! ไม้เอก ไม้โท ไม้ตรี ไม้จัตวา... ครบทุกตัว!' }
+    { who: 'queen', mood: 'dawn', card: { tag: 'ACT IV · บทส่งท้าย', title: 'รุ่งอรุณเหนือนครนีออน', sub: 'เสียงวรรณยุกต์กลับคืนสู่ท้องฟ้า', color: '#fbbf24' },
+      t: 'ไม่... ไม่จริง... นิ้วของเจ้าเร็วกว่าเสียงวรรณยุกต์ของข้าอีกหรือ...' },
+    { who: 'robo', mood: 'dawn', fx: 'glyphs', card: null, t: 'บี๊บ! ตรวจพบวรรณยุกต์ไหลกลับคืนสู่นครนีออน! ไม้เอก ไม้โท ไม้ตรี ไม้จัตวา... ครบทุกตัว!' }
   ];
   if (R.revived) L.push({ who: 'robo', t: 'เกือบไปแล้วนะไอริน ดีที่มีขนนกฟีนิกซ์ติดตัวมาด้วย' });
   else if (close) L.push({ who: 'robo', t: 'เลือดเหลือนิดเดียวเอง... ระบบของผมเกือบช็อตแน่ะ!' });
@@ -327,19 +429,91 @@ function endingScript() {
       { icon: '🤝', name: 'ให้อภัย', desc: 'ยื่นมือให้ราชินี', say: { th: 'ให้อภัย', en: 'forgive' }, ending: 'friend', then: [
         { who: 'queen', e: 'hurt', t: '...เจ้ายังจะช่วยข้าอีกหรือ? หึ... นักพิมพ์ประหลาดจริงๆ' },
         { who: 'queen', t: 'ก็ได้ ข้าจะเฝ้าวรรณยุกต์พวกนี้ไว้เอง ไม่ให้ใครมาขโมยไปอีก' },
-        { who: 'nar', t: 'นับแต่วันนั้น ราชินีกลายเป็นผู้ดูแลเสียงสูงต่ำของนครนีออน และทุกคืนจะมีเสียงหัวเราะดังมาจากวัง' }] },
+        { who: 'nar', mood: 'dawn', t: 'นับแต่วันนั้น ราชินีกลายเป็นผู้ดูแลเสียงสูงต่ำของนครนีออน และทุกคืนจะมีเสียงหัวเราะดังมาจากวัง' }] },
       { icon: '🔒', name: 'ผนึก', desc: 'ผนึกราชินีไว้ในแป้นพิมพ์', say: { th: 'ผนึก', en: 'seal' }, ending: 'seal', then: [
         { who: 'robo', t: 'กำลังผนึก... ๓... ๒... ๑... บี๊บ! ผนึกลงแป้น Shift เรียบร้อย!' },
         { who: 'queen', t: 'จำไว้นะนักพิมพ์... ทุกครั้งที่เจ้ากด Shift ข้าจะเฝ้ามองอยู่...' },
-        { who: 'nar', t: 'ไอรินกลายเป็นผู้พิทักษ์แป้นพิมพ์แห่งนครนีออน และคีย์บอทก็ไม่ยอมให้ใครแตะแป้น Shift อีกเลย' }] }] },
-    { who: 'nar', t: first ? 'แต่ไกลออกไปในความมืด... แป้นพิมพ์อีกหลายแผงยังรอคอยนักพิมพ์ผู้กล้า' : 'การเดินทางของนักพิมพ์ยังไม่จบ... เสียงพิมพ์ดังขึ้นอีกครั้งที่ไหนสักแห่ง' }
+        { who: 'nar', mood: 'dawn', t: 'ไอรินกลายเป็นผู้พิทักษ์แป้นพิมพ์แห่งนครนีออน และคีย์บอทก็ไม่ยอมให้ใครแตะแป้น Shift อีกเลย' }] },
+      trueOpt] },
+    { who: 'nar', mood: 'dawn', t: first ? 'แต่ไกลออกไปเหนือยอดหอคอย... เงาของ "จักรพรรดิไร้เสียง" ยังคงรอคอยนักพิมพ์ผู้กล้า' : 'การเดินทางของนักพิมพ์ยังไม่จบ... เสียงพิมพ์ดังขึ้นอีกครั้งท่ามกลางแสงอรุณ' }
   );
   return L;
+}
+/* ---------- องก์สุดท้าย: บอสสุดท้าย จักรพรรดิไร้เสียง (Final Act) ---------- */
+function finalBossIntroScript() {
+  return [
+    { who: 'nar', bg: 'boss', mood: 'eclipse', hideP: false, hideE: false, foeId: 'overlord', eFromX: 340, eTargetX: 228,
+      card: { tag: 'FINAL ACT · ยอดหอคอยต้องห้าม', title: 'จักรพรรดิไร้เสียง', sub: BOSS_SUB.overlord, color: '#fb7185' },
+      t: 'เหนือชั้น 7 ขึ้นไปคือห้องโถงสุริยุปราคา ที่ซึ่งตัวอักษรทุกตัวสั่นสะท้านอยู่ใต้บัลลังก์เงา' },
+    { who: 'overlord', mood: 'eclipse', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, sfx: 'ult', card: null,
+      t: 'ทุกความผิดพลาดของเจ้าจะหล่อเลี้ยงพลังของข้า! หากนิ้วของเจ้าสั่นไหวแม้เพียงนิดเดียว เมืองนี้จะจมสู่ความเงียบตลอดกาล!' },
+    { who: 'robo', mood: 'eclipse', sfx: 'warn',
+      t: 'ระวังนะไอริน! จักรพรรดิไร้เสียงจะฟื้น HP ทุกครั้งที่เราพิมพ์ผิด — ใจเย็นแล้วพิมพ์ให้แม่นที่สุด!' },
+    { who: 'me', mood: 'clash', p: 'attack', say: { th: 'ทลายความเงียบ', en: 'break the silence' } }
+  ];
+}
+function finalBossEndingScript() {
+  return [
+    { who: 'overlord', bg: 'boss', mood: 'dawn', fx: 'glyphs', e: 'hurt',
+      card: { tag: 'TRUE EPILOGUE · ฉากจบแท้', title: 'ตำนานแห่งคีย์บอร์ด', sub: 'เสียงของนครนีออนเป็นอิสระตลอดกาล', color: '#fde047' },
+      t: 'เป็นไปไม่ได้... แม้แต่ประกาศิตสุดท้ายของข้าก็หยุดจังหวะนิ้วของเจ้าไม่ได้... แสงอรุณ... สว่างเหลือเกิน...' },
+    { who: 'robo', mood: 'dawn', card: null, sfx: 'counter',
+      t: 'บี๊บ!! ทำสำเร็จแล้วไอริน! บัลลังก์ไร้เสียงแตกสลายแล้ว คลื่นถ้อยคำกำลังกระจายกลับไปทุกมุมเมือง!' },
+    { who: 'me', mood: 'dawn', p: 'win', say: { th: 'เสียงกลับมาแล้ว', en: 'voices restored' } },
+    { who: 'nar', mood: 'dawn',
+      t: 'ภายใต้แสงอาทิตย์ยามเช้า เสียงแป้นพิมพ์ดังประสานกันเป็นท่วงทำนองทั่วทั้งนครนีออน — และชื่อของ "ไอริน" ถูกจารึกไว้ในฐานะตำนานแห่งคีย์บอร์ดตลอดกาล' }
+  ];
 }
 function showEnding() {
   phase = 'story';
   document.body.classList.add('cine'); arena.classList.add('cine');
-  ST = { lines: endingScript(), i: -1, buf: '', ending: null, end: true };
+  const isFinal = !!(FOE && FOE.id === 'overlord');
+  ST = { kind: isFinal ? 'finalEnding' : 'ending', lines: isFinal ? finalBossEndingScript() : endingScript(), i: -1, buf: '', ending: isFinal ? 'true' : null, end: true, mood: 'dawn' };
+  $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
+  updatePauseBtn();
+  nextLine();
+}
+function showOpeningCutscene(fromTheater) {
+  phase = 'story';
+  $('#startScr').hidden = true; $('#chScr').hidden = true; $('#resultScr').hidden = true;
+  FOE = { ...ENEMIES[0] }; S = freshState();
+  FIG.P.x = 96; FIG.E.id = 'bandit'; FIG.E.x = 228; play(FIG.P, 'idle'); play(FIG.E, 'idle');
+  document.body.classList.add('cine'); arena.classList.add('cine');
+  ST = { kind: fromTheater ? 'theater' : 'intro', lines: openingScript(), i: -1, buf: '', bg: 'street', mood: 'night' };
+  $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
+  updatePauseBtn();
+  nextLine();
+}
+function showMidCutscene(nd, fromTheater) {
+  phase = 'story';
+  const bossNode = R && R.map && R.map[MAP_LAYERS - 1] && R.map[MAP_LAYERS - 1][0];
+  const bossId = (bossNode && bossNode.foe) || 'queen';
+  FOE = { ...(findEnemy(bossId) || ENEMIES[3]) }; S = freshState();
+  FIG.P.x = 96; FIG.E.id = bossId; FIG.E.x = 340; play(FIG.P, 'idle'); play(FIG.E, 'idle');
+  document.body.classList.add('cine'); arena.classList.add('cine');
+  ST = { kind: fromTheater ? 'theater' : 'mid', nd, lines: midScript(bossId), i: -1, buf: '', bg: 'street', mood: 'ominous' };
+  if (!fromTheater) { R.midStorySeen = true; saveRunSnapshot('midStory'); }
+  $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
+  updatePauseBtn();
+  nextLine();
+}
+function showFinalBossStory(fromTheater) {
+  phase = 'story';
+  $('#startScr').hidden = true; $('#chScr').hidden = true; $('#resultScr').hidden = true;
+  if (!fromTheater && R && !R.bossMode) {
+    const heal = Math.round(R.pmax * 0.5);
+    R.php = Math.min(R.pmax, R.php + heal);
+    R.finalBoss = true;
+    R.at = { t: 'boss', foe: 'overlord', layer: MAP_LAYERS - 1 };
+    R.trail.push(R.at);
+    saveRunSnapshot('finalIntro');
+  }
+  FOE = { ...FINAL_BOSS }; S = freshState(); [0, 1, 2].forEach(newSlotWord); renderWords();
+  FIG.P.x = 96; FIG.E.id = 'overlord'; FIG.E.x = 340; play(FIG.P, 'idle'); play(FIG.E, 'idle');
+  $('#eName').textContent = FOE.name; setText($('#eTag'), 'FINAL BOSS');
+  $('#wave').textContent = '👑 บอสสุดท้าย · ยอดหอคอย';
+  document.body.classList.add('cine'); arena.classList.add('cine');
+  ST = { kind: fromTheater ? 'theater' : 'finalIntro', lines: finalBossIntroScript(), i: -1, buf: '', bg: 'boss', mood: 'eclipse' };
   $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
   updatePauseBtn();
   nextLine();
@@ -359,8 +533,22 @@ function risingGlyphs(x, t) {
   }
   sctx.globalAlpha = 1;
 }
+// วังวนวรรณยุกต์หมุนวนดูดพลังเข้าหาบอส (Act I / II / III / Final)
+function vortexGlyphs(x, t) {
+  const cy = GROUND * 2 - 96;
+  for (let i = 0; i < 14; i++) {
+    const ph = (t * 0.45 + i / 14) % 1;
+    const rad = (1 - ph) * 145 + 16;
+    const ang = t * 2.6 + i * (Math.PI * 2 / 14) + ph * 3;
+    const xx = x + Math.cos(ang) * rad, yy = cy + Math.sin(ang) * rad * 0.55;
+    sctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+    sctx.drawImage(glyphImg(i % MARKS.length), Math.round(xx) - 10, Math.round(yy) - 12, 20, 24);
+  }
+  sctx.globalAlpha = 1;
+}
 function storyScript() {
   const again = META.wins > 0, low = R.php < R.pmax * 0.5, strong = R.ups.length >= 5;
+  const vsCard = { tag: 'ACT III · ศึกชี้ชะตา', title: `${FOE.icon} ${FOE.name}`, sub: BOSS_SUB[FOE.id] || trait(FOE), color: '#f0abfc' };
   if (FOE.id !== 'queen') {
     const id = FOE.id;
     const intro = {
@@ -370,9 +558,9 @@ function storyScript() {
       twins:   ['บี๊บ! ตรวจพบคลื่นความร้อนและคลื่นน้ำพร้อมกัน... ศัตรูมีสองตัว!', 'ข้าคืออัคคี! และข้าคือวารี! เลือกเป้าให้ถูกแล้วรับมือพวกเราสองคนพร้อมกันให้ได้!', 'อัคคีแพ้ 💧 น้ำ · วารีแพ้ 🌪️ ลม — ถ้าล้มตัวหนึ่ง อีกตัวจะโกรธนะ!']
     }[id];
     return [
-      { who: 'robo', t: intro[0] },
-      { who: id, e: 'charge', t: intro[1] },
-      { who: 'me', say: { th: 'พร้อมแล้ว', en: 'ready now' }, p: 'block' },
+      { who: 'robo', mood: 'ominous', card: vsCard, t: intro[0] },
+      { who: id, mood: 'vortex', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, card: null, t: intro[1] },
+      { who: 'me', mood: 'clash', say: { th: 'พร้อมแล้ว', en: 'ready now' }, p: 'block' },
       { who: 'robo', t: intro[2] },
       { who: 'me', choice: [
         { icon: '🔥', name: 'ใจกล้า', desc: 'เริ่มไฟต์ด้วยเกจท่าไม้ตาย +50%', say: { th: 'ลุยเลย', en: 'bring it' }, bonus: 'ult', p: 'attack',
@@ -382,11 +570,11 @@ function storyScript() {
     ];
   }
   return [
-    { who: 'robo', t: 'บี๊บ! ตรวจพบคลื่นวรรณยุกต์ความเข้มสูง... ประตูข้างหน้าคือวังของราชินี!' },
-    { who: 'queen', e: 'charge', t: again ? 'เจ้าอีกแล้วหรือ นักพิมพ์... ครั้งก่อนข้าแค่ประมาท คราวนี้ไม่มีทางหรอก!'
+    { who: 'robo', mood: 'ominous', card: vsCard, t: 'บี๊บ! ตรวจพบคลื่นวรรณยุกต์ความเข้มสูง... ประตูข้างหน้าคือวังของราชินี!' },
+    { who: 'queen', mood: 'vortex', fx: 'vortex', e: 'charge', flash: 'purple', shake: true, card: null, t: again ? 'เจ้าอีกแล้วหรือ นักพิมพ์... ครั้งก่อนข้าแค่ประมาท คราวนี้ไม่มีทางหรอก!'
                                          : 'หึๆ... นักพิมพ์ตัวน้อย ฝ่าลูกน้องข้ามาจนถึงวังได้ด้วยหรือ' },
     { who: 'queen', t: 'ไม้เอก ไม้โท ไม้ตรี ไม้จัตวา... วรรณยุกต์ทุกตัวในนครนีออนเป็นของข้าแล้ว! คำทุกคำจะต้องไร้เสียงสูงต่ำตลอดไป' },
-    { who: 'me', say: { th: 'คืนวรรณยุกต์มา', en: 'give them back' }, p: 'block' },
+    { who: 'me', mood: 'clash', say: { th: 'คืนวรรณยุกต์มา', en: 'give them back' }, p: 'block' },
     { who: 'queen', t: low ? 'เลือดเหลือแค่นั้น ยังกล้าสั่งข้าอีกหรือ? น่าขันจริงๆ!'
                      : strong ? 'อืม... เจ้าแข็งแกร่งขึ้นมากระหว่างทาง แต่ก็แค่นั้นแหละ'
                      : 'สั่งข้าหรือ? นิ้วแค่นั้นจะทำอะไรข้าได้' },
@@ -400,15 +588,15 @@ function storyScript() {
 }
 let ST = null;
 const storyLang = () => cfg.mode === 'en' ? 'en' : cfg.mode === 'bi' && Math.random() < .5 ? 'en' : 'th';
-function showStory(nd) {
+function showStory(nd, fromTheater) {
   phase = 'story';
   FOE = makeFoe(nd); S = freshState(); [0, 1, 2].forEach(newSlotWord); renderWords();
-  FIG.E.id = FOE.sprite; FIG.E.x = 360; play(FIG.P, 'idle'); play(FIG.E, 'idle');
+  FIG.P.x = 96; FIG.E.id = FOE.sprite; FIG.E.x = 360; play(FIG.P, 'idle'); play(FIG.E, 'idle');
   $('#eName').textContent = FOE.name; setText($('#eTag'), 'BOSS');
   $('#wave').textContent = `ชั้น ${nd.layer + 1} / ${MAP_LAYERS}`;
   document.body.classList.add('cine'); arena.classList.add('cine');
-  ST = { nd, lines: storyScript(), i: -1, buf: '', bonus: null };
-  saveRunSnapshot('bossStory');
+  ST = { kind: fromTheater ? 'theater' : 'boss', nd, lines: storyScript(), i: -1, buf: '', bonus: null, bg: 'boss', mood: 'ominous' };
+  if (!fromTheater) saveRunSnapshot('bossStory');
   $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
   updatePauseBtn();
   nextLine();
@@ -418,12 +606,30 @@ function nextLine() {
   const L = ST.lines[ST.i];
   if (!L) return endStory();
   ST.shown = 0; ST.full = !L.t;
+  if ('mood' in L) ST.mood = L.mood;
+  if ('bg' in L) ST.bg = L.bg;
+  if ('hideP' in L) ST.hideP = !!L.hideP;
+  if ('hideE' in L) ST.hideE = !!L.hideE;
+  if ('card' in L) showCineCard(L.card);
+  if (L.foeId) FIG.E.id = L.foeId;
+  if (L.pFromX != null) FIG.P.x = L.pFromX;
+  if (L.pTargetX != null) ST.pTargetX = L.pTargetX;
+  if (L.eFromX != null) FIG.E.x = L.eFromX;
+  if (L.eTargetX != null) ST.eTargetX = L.eTargetX;
+  if (L.flash) flash(L.flash);
+  if (L.shake) shake();
+  if (L.sfx === 'ult') SFX.ultStart();
+  else if (L.sfx === 'warn') SFX.warn();
+  else if (L.sfx === 'counter') SFX.counter();
   const [name, col] = SPEAKER[L.who] || [FOE.icon + ' ' + FOE.name, '#f0abfc'];
   const stEl = $('#story'), who = $('#story .who'), port = $('#storyPort');
   who.textContent = name; who.style.color = col;
   stEl.style.setProperty('--sc', col);
   const pId = L.who === 'me' ? 'airin' : (L.who !== 'robo' && L.who !== 'nar' ? (L.who || FOE.sprite) : '');
-  if (pId) {
+  if (pId === 'overlord') {
+    port.hidden = false;
+    port.innerHTML = `<img src="${OVERLORD_PORT}" alt="">`;
+  } else if (pId) {
     port.hidden = false;
     port.innerHTML = `<img src="art/portraits/${pId}.png" alt="">`;
   } else if (L.who === 'robo') {
@@ -434,11 +640,11 @@ function nextLine() {
     port.innerHTML = '';
   }
   if (L.e) { play(FIG.E, L.e); if (L.e === 'charge') setTimeout(() => phase === 'story' && FIG.E.st === L.e && play(FIG.E, 'idle'), 900); }
-  if (L.fx) { ST.fx = L.fx; ST.fxT = 0; SFX.win(); }
+  if ('fx' in L) { ST.fx = L.fx; ST.fxT = 0; if (L.fx === 'glyphs') SFX.win(); }
   if (L.p) play(FIG.P, L.p);
   if (L.say) { const lang = storyLang(); L.w = makeWord(L.say[lang], lang, 'story'); }
   if (L.choice) L.choice.forEach(c => { const lang = storyLang(); c.w = makeWord(c.say[lang], lang, 'story'); });
-  if (L.who !== 'me' && L.who !== 'nar') tone(L.who === 'robo' ? 880 : 520, 0.05, 'square', 0.04);
+  if (L.who !== 'me' && L.who !== 'nar') tone(SPEAKER_PITCH[L.who] || 520, 0.05, 'square', 0.04);
   renderStory();
 }
 function renderStory() {
@@ -468,7 +674,11 @@ function renderStory() {
   if (sk) sk.onclick = e => { e.stopPropagation(); storySkip(); };
 }
 function storyTick(dt) {
-  if (FIG.E.x > 228) FIG.E.x = Math.max(228, FIG.E.x - 160 * dt);   // ราชินีเดินเข้าฉาก
+  const eGoal = ST.eTargetX != null ? ST.eTargetX : 228;
+  if (Math.abs(FIG.E.x - eGoal) > 1) FIG.E.x += Math.sign(eGoal - FIG.E.x) * Math.min(Math.abs(eGoal - FIG.E.x), 180 * dt);
+  if (ST.pTargetX != null && Math.abs(FIG.P.x - ST.pTargetX) > 1) {
+    FIG.P.x += Math.sign(ST.pTargetX - FIG.P.x) * Math.min(Math.abs(ST.pTargetX - FIG.P.x), 180 * dt);
+  }
   if (ST.fx) ST.fxT += dt;
   const L = ST.lines[ST.i];
   if (L && L.t && !ST.full) {
@@ -485,8 +695,10 @@ function storyAdvance() {
   nextLine();
 }
 function storySkip() {
+  if (!ST) return;
   const ci = ST.lines.findIndex(l => l.choice);
-  if (ST.i < ci) { ST.i = ci - 1; nextLine(); }
+  if (ci >= 0 && ST.i < ci) { ST.i = ci - 1; nextLine(); }
+  else if (ci < 0 || ST.i > ci) endStory();
   else storyAdvance();
 }
 function storyInput() {
@@ -513,15 +725,52 @@ function pickStory(c) {
   nextLine();
 }
 function endStory() {
+  const cur = ST;
   hideCineUI();
-  if (ST.end) {
-    const e = ST.ending || 'friend';
+  ST = null;
+  if (!cur) return toMenu();
+  if (cur.kind === 'theater') return showStoryTheater();
+  if (cur.kind === 'intro') return enterNode(R.map[0][0]);
+  if (cur.kind === 'mid') return enterNode(cur.nd, true);
+  if (cur.kind === 'finalIntro') { FOE = { ...FINAL_BOSS }; return startFight(); }
+  if (cur.kind === 'finalEnding') {
+    R.ending = 'true';
+    META.endings = Object.assign({}, META.endings, { true: (META.endings && META.endings.true || 0) + 1 });
+    if (!R.bossMode) { META.shards += 40; META.total += 40; }
+    saveMeta();
+    return showResult(true);
+  }
+  if (cur.end) {
+    if (cur.ending === 'trueRoute') return showFinalBossStory(false);
+    const e = cur.ending || 'friend';
     R.ending = e; META.endings = Object.assign({}, META.endings, { [e]: (META.endings && META.endings[e] || 0) + 1 }); saveMeta();
-    ST = null; return showResult(true);
+    return showResult(true);
   }
   META.story = (META.story || 0) + 1; saveMeta();
-  R.storyBonus = ST.bonus; ST = null;
+  R.storyBonus = cur.bonus;
   startFight();
+}
+/* ---------- โรงฉายเนื้อเรื่อง 4 องก์ (ดูย้อนหลังหรือเริ่มรันพร้อมบทเปิดเรื่องได้ตลอด) ---------- */
+function showStoryTheater() {
+  if (HELP) showHelp(false);
+  cleanupActiveState();
+  $('#startScr').hidden = true; $('#resultScr').hidden = true;
+  const endN = Object.keys(META.endings || {}).length;
+  showChoice({
+    title: '📖 โรงฉายเนื้อเรื่อง 4 องก์',
+    sub: `ฉากจบที่ปลดล็อก ${endN}/${Object.keys(ENDINGS).length} · เลือกชมคัตซีนแต่ละองก์หรือเริ่มรันเต็มรูปแบบ`,
+    lobbyMenu: true,
+    opts: [
+      { icon: '🌙', name: 'องก์ที่ 1: ค่ำคืนที่เสียงหายไป', desc: 'บทเปิดเรื่อง — ราชินีวรรณยุกต์ยึดหอคอยและโจรค้อนคีย์', word: { th: 'หนึ่ง', en: 'one' }, fn: () => showOpeningCutscene(true), end: 1 },
+      { icon: '🌆', name: 'องก์ที่ 2: เงามืดเหนือหอคอย', desc: 'ฉากกลางเรื่องชั้น 4 — เผชิญหน้าคำท้าจากบอส', word: { th: 'สอง', en: 'two' }, fn: () => { R = newRun(); R.map = genMap(); showMidCutscene(null, true); }, end: 1 },
+      { icon: '⚔', name: 'องก์ที่ 3: ศึกชี้ชะตา (Boss VS)', desc: 'ฉากเผชิญหน้าบอสชั้น 7 พร้อม Boss Card', word: { th: 'บอส', en: 'boss' }, fn: () => { R = newRun(); showStory({ t: 'boss', foe: 'queen', layer: 6 }, true); }, end: 1 },
+      { icon: '👑', name: 'องก์สุดท้าย: จักรพรรดิไร้เสียง', desc: 'บทเปิดตัวบอสสุดท้ายบนยอดหอคอยต้องห้าม', word: { th: 'ท้าย', en: 'final' }, fn: () => { R = newRun(); showFinalBossStory(true); }, end: 1 },
+      { icon: '▶', name: 'เริ่มรันพร้อมบทเปิดเรื่อง', desc: 'เล่นตั้งแต่ Act I → แผนที่ 7 ชั้น → Act IV / บอสสุดท้าย', word: { th: 'ลุย', en: 'play' }, fn: () => startRun({ withIntro: true }), end: 1 },
+      { icon: '🏠', name: 'กลับ Lobby', desc: 'กลับหน้าแรก', word: { th: 'ออก', en: 'exit' }, fn: toMenu, end: 1 }
+    ]
+  });
+  $('#chCards').style.display = 'grid';
+  $('#chCards').style.gridTemplateColumns = 'repeat(auto-fit,minmax(220px,1fr))';
 }
 
 /* ---------- เหตุการณ์ระหว่างทาง ---------- */
@@ -706,8 +955,12 @@ const PERKS = [
 const META_EXIT = { th: 'ออก', en: 'back' }, META_RESET = { th: 'รีเซ็ต', en: 'wipe' }, META_OPEN = { th: 'ศาล', en: 'shrine' };
 const perkCost = (p, lv) => p.cost * (lv + 1);
 function loadMeta() {
-  const d = { shards: 0, lv: {}, runs: 0, wins: 0, best: 0, total: 0, endless: 0 };
-  try { return Object.assign(d, JSON.parse(localStorage.getItem(META_KEY)) || {}); } catch (e) { return d; }
+  const d = { shards: 0, lv: {}, runs: 0, wins: 0, best: 0, total: 0, endless: 0, miss: {} };
+  try {
+    const o = Object.assign(d, JSON.parse(localStorage.getItem(META_KEY)) || {});
+    if (!o.miss || typeof o.miss !== 'object') o.miss = {};
+    return o;
+  } catch (e) { return d; }
 }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 const META = loadMeta();
@@ -722,6 +975,7 @@ function newRun() {
   return {
     php: 100 + lv('hp') * 10, pmax: 100 + lv('hp') * 10, shields: 0, coins: lv('coin') * 15, earned: 0, bought: [],
     revive: lv('revive'), revived: false, map: null, at: null, trail: [], cleared: 0, ups: [], taken: {}, time: 0, maxCombo: 0,
+    endlessMod: null, midStorySeen: false, finalBoss: false,
     mod: { atk: 1, heavy: 1, elemMult: 1.5, forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
            ultGain: 1, stamCost: 1, leech: 0, comboCap: 20, letters: {} },
     stats: { correct: 0, errors: 0, words: 0, blocks: 0, counters: 0, miss: {} }
@@ -741,7 +995,7 @@ function freshState() {
   return {
     running: false, paused: false, over: false,
     php: R.php, pmax: R.pmax, ehp, emax: ehp, elem: FOE.elem || null, twins,
-    keySwap: null, stealthPeek: 0, lastAtkElem: null, lastAtkSuper: false,
+    keySwap: null, stealthPeek: 0, lastAtkElem: null, lastAtkSuper: false, overlordHits: 0,
     shields: R.shields, forgiven: false, enraged: false,
     stamina: 100, tired: false, ult: lv('ult') * 20,
     ultMode: false, ultWord: null, ultTime: 0, ultMax: 0,
@@ -756,7 +1010,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const pickLang = () => cfg.mode === 'bi' ? (Math.random() < 0.5 ? 'th' : 'en') : cfg.mode;
 const comboMult = () => 1 + Math.min(S.combo, R.mod.comboCap) * 0.1;
-const counterWin = () => Math.min(COUNTER_WINDOW + (S.def ? [...S.def.text].length * COUNTER_PER_CHAR : 0) + R.mod.counterWin,
+const counterWin = () => Math.min(
+  COUNTER_WINDOW + (S.def ? [...S.def.text].length * COUNTER_PER_CHAR : 0) + R.mod.counterWin + (activeEndlessMod()?.id === 'parry' ? 0.3 : 0),
   S.enemy.chargeMax * 0.6);
 // เริ่มพิมพ์คำกันตอนไหน (เวลาที่เหลือของแถบชาร์จ) — null = ยังไม่เริ่ม / ลบจนว่างแล้ว
 const defEarly = () => S.defStart != null && S.defStart > counterWin() + 0.05;
@@ -780,7 +1035,11 @@ function targetElem(w) {
 }
 function atkDmg(w, i) {
   const em = (R && (R.practice || R.pvp)) ? 1 : elemMult(w.elem, targetElem(w));
-  return Math.round((3 + w.len * 2.2) * comboMult() * (S.tired ? 0.5 : 1) * R.mod.atk * (i === 2 ? R.mod.heavy : 1) * letterMult(w) * em * (S.cBuff ? 1 + (COUNTER_NEXT - 1) * R.mod.counterMult : 1));
+  const emod = activeEndlessMod()?.id;
+  const modAtk = emod === 'glass' ? 1.5 : emod === 'long' ? 1.25 : (emod === 'parry' && !S.cBuff ? 0.85 : 1);
+  const cMult = S.cBuff ? (emod === 'parry' ? 3 : 1 + (COUNTER_NEXT - 1) * R.mod.counterMult) : 1;
+  const decMult = w.decree ? 1.65 : 1;
+  return Math.round((3 + w.len * 2.2) * comboMult() * (S.tired ? 0.5 : 1) * R.mod.atk * (i === 2 ? R.mod.heavy : 1) * letterMult(w) * em * cMult * modAtk * decMult);
 }
 const TIERS = ['s', 'm', 'l'];
 
@@ -821,11 +1080,33 @@ function newSlotWord(i, forceSafe) {
   const others = S.slots.filter((w, j) => w && j !== i);
   if (S.def) others.push(S.def);
   let w;
+  // บอสสุดท้ายช่วงโกรธ (≤50% HP): ช่องที่ 3 เป็น "ประกาศิตต่อเนื่อง" ประโยคยาววัดความแม่นยำ
+  if (FOE.bossMech === 'final' && S && S.enraged && i === 2 && typeof OVERLORD_DECREES !== 'undefined') {
+    for (let k = 0; k < 20; k++) {
+      const lang = pickLang();
+      const txt = pick(WORD_HIST.fresh(OVERLORD_DECREES[lang]));
+      w = makeWord(txt, lang, 'atk'); w.decree = true;
+      if (!others.some(o => o.text === w.text || normDigit(o.c[0].b) === normDigit(w.c[0].b))) break;
+    }
+    WORD_HIST.mark(w.text);
+    const usedEl = S.slots.filter((x, j) => x && j !== i && x.elem).map(x => x.elem);
+    const fresh = ELEM_KEYS.filter(e => !usedEl.includes(e));
+    w.elem = pick(fresh.length ? fresh : ELEM_KEYS);
+    S.slots[i] = w;
+    return;
+  }
+  const emod = activeEndlessMod()?.id;
+  const tierIdx = emod === 'long' ? Math.min(2, i + 1) : i;
   for (let k = 0; k < 40; k++) {
     const lang = pickLang();
-    const pool = Math.random() < (FOE.boss ? 0.85 : 0.7) ? FOE.words[lang] : WORDS[lang];
-    let list = pool[TIERS[i]];
-    if (pool !== WORDS[lang] && list.every(t => WORD_HIST.seen(t))) list = WORDS[lang][TIERS[i]];   // คำธีมหมด → ยืมกองกลางแทนการซ้ำ
+    let list;
+    if (R && R.adaptive && S && S.adaptive && S.adaptive.pool[lang]) {
+      list = S.adaptive.pool[lang][TIERS[i]];
+    } else {
+      const pool = Math.random() < (FOE.boss ? 0.85 : 0.7) ? FOE.words[lang] : WORDS[lang];
+      list = pool[TIERS[tierIdx]];
+      if (pool !== WORDS[lang] && list.every(t => WORD_HIST.seen(t))) list = WORDS[lang][TIERS[tierIdx]];   // คำธีมหมด → ยืมกองกลางแทนการซ้ำ
+    }
     const txt = pick(WORD_HIST.fresh(list));   // ไม่ซ้ำกับคำในไฟต์นี้ + 2 ไฟต์ก่อน (words.js)
     w = makeWord(txt, lang, 'atk');
     if (!others.some(o => o.text === w.text || normDigit(o.c[0].b) === normDigit(w.c[0].b))) break;
@@ -886,6 +1167,11 @@ function dealDamage(dmg, kind = 'atk', power = 0, twinIdx = null) {
       const nextEl = pick(ELEM_KEYS.filter(e => e !== S.elem));
       S.elem = nextEl;
       sub = `เปลี่ยนธาตุเป็น ${ELEMENTS[nextEl].icon} ${ELEMENTS[nextEl].name} (แพ้ ${ELEMENTS[ELEMENTS[nextEl].weak].icon}) · โจมตีถี่ขึ้น!`;
+    } else if (FOE.bossMech === 'final') {
+      const nextEl = pick(ELEM_KEYS.filter(e => e !== S.elem));
+      S.elem = nextEl;
+      newSlotWord(2, true);
+      sub = `เข้าสู่ประกาศิตต่อเนื่อง! พิมพ์ผิดบอสฟื้น +8 HP · ช่องขวาคือประโยคทลายผนึก!`;
     } else if (FOE.bossMech === 'mirror') {
       S.slots.forEach(w => { if (w && !w.trap) w.mirror = true; });
       sub = 'ทุกช่องกลับด้านแล้ว!';
@@ -899,13 +1185,17 @@ function dealDamage(dmg, kind = 'atk', power = 0, twinIdx = null) {
 }
 function addUlt(n) {
   const was = S.ult >= 100;
-  S.ult = Math.min(S.tut && S.tut.id !== 'ult' ? 90 : 100, S.ult + n * R.mod.ultGain);   // ตอนฝึก เกจยังไม่เต็มก่อนถึงขั้นท่าไม้ตาย
+  const modUlt = activeEndlessMod()?.id === 'blitz' ? 1.3 : 1;
+  S.ult = Math.min(S.tut && S.tut.id !== 'ult' ? 90 : 100, S.ult + n * R.mod.ultGain * modUlt);   // ตอนฝึก เกจยังไม่เต็มก่อนถึงขั้นท่าไม้ตาย
   if (!was && S.ult >= 100) toast('ท่าไม้ตายพร้อม! กด Tab');
 }
 function addCombo() {
-  S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  const step = activeEndlessMod()?.id === 'blitz' ? 2 : 1;
+  for (let k = 0; k < step; k++) {
+    S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
+    if (R.mod.shieldEvery && S.combo % R.mod.shieldEvery === 0) { S.shields++; fx('msg', '+🛡️ โล่', P, 40, -50); }
+  }
   if (S.combo >= 2) anim($('#combo'), 'pop', 200);
-  if (R.mod.shieldEvery && S.combo % R.mod.shieldEvery === 0) { S.shields++; fx('msg', '+🛡️ โล่', P, 40, -50); }
 }
 
 function trapHit(i) {
@@ -932,24 +1222,40 @@ function attack(i) {
   const em = (R.practice || R.pvp) ? 1 : elemMult(w.elem, targetElem(w));
   const dmg = atkDmg(w, i), buffed = S.cBuff; S.cBuff = false;
   if (R.pvp && i === 2) return pvHeavy(w, dmg);
-  S.lastAtkElem = w.elem; S.lastAtkSuper = em > 1;
+  S.lastAtkElem = w.elem; S.lastAtkSuper = em > 1 || !!w.decree;
   addCombo(); S.stats.words++;
-  if (R.mod.leech) S.php = Math.min(S.pmax, S.php + R.mod.leech);
-  const power = Math.min(1, w.len / 10 + (em > 1 ? 0.25 : 0));
+  const emod = activeEndlessMod()?.id;
+  const healAmt = (R.mod.leech || 0) + (emod === 'vamp' ? 2 : 0);
+  if (healAmt) S.php = Math.min(S.pmax, S.php + healAmt);
+  const power = Math.min(1, w.len / 10 + (em > 1 || w.decree ? 0.3 : 0));
   play(FIG.P, 'attack');
   setTimeout(() => {
-    hurtE(); spark(E, em > 1 ? 'blue' : ''); SFX.hit(power);
-    const lbl = (buffed ? '⚡' : '') + (em > 1 ? `${ELEMENTS[w.elem].icon} แพ้ทาง! -${dmg}` : em < 1 ? `-${dmg} (ต้าน)` : '-' + dmg);
-    fx(em > 1 ? 'gold' : power > 0.6 ? 'big' : 'dmg', lbl, E, rand(-30, 30));
-    hitstop(50 + power * 70); if (power > 0.5 || em > 1) shake();
+    hurtE(); spark(E, em > 1 || w.decree ? 'blue' : ''); SFX.hit(power);
+    const lbl = (w.decree ? '💥 ทลายประกาศิต! -' + dmg : (buffed ? '⚡' : '') + (em > 1 ? `${ELEMENTS[w.elem].icon} แพ้ทาง! -${dmg}` : em < 1 ? `-${dmg} (ต้าน)` : '-' + dmg));
+    fx(em > 1 || w.decree ? 'gold' : power > 0.6 ? 'big' : 'dmg', lbl, E, rand(-30, 30));
+    hitstop(50 + power * 70); if (power > 0.5 || em > 1 || w.decree) shake();
   }, HIT_DELAY);
   addUlt(dmg * 0.8);
   dealDamage(dmg, 'atk', power, w.twin);
+  // กฎพิเศษ Endless (คลื่นธาตุแปรปรวน): โดนแพ้ทางแล้วศัตรูสลับธาตุทันที
+  if (S.running && emod === 'chaos' && em > 1 && !S.twins && S.elem) {
+    S.elem = pick(ELEM_KEYS.filter(e => e !== S.elem));
+    fx('msg', `${ELEMENTS[S.elem].icon} สลับธาตุ!`, E, 0, -55);
+  }
+  // บอสสุดท้ายสลับธาตุทุก 3 การโจมตี
+  if (S.running && FOE.bossMech === 'final') {
+    S.overlordHits = (S.overlordHits || 0) + 1;
+    if (S.overlordHits % 3 === 0) {
+      S.elem = pick(ELEM_KEYS.filter(e => e !== S.elem));
+      fx('msg', `${ELEMENTS[S.elem].icon} เปลี่ยนธาตุ!`, E, 0, -55);
+    }
+  }
   // ตีคำปกติสำเร็จ → ล้างคำหลอกในช่องอื่นให้หายไปด้วย
   S.slots.forEach((o, j) => { if (j !== i && o && o.trap) { newSlotWord(j, true); anim($('#s' + j), 'pop', 260); } });
   newSlotWord(i);
   const el = $('#s' + i); anim(el, 'pop', 260);
   tutEvent('attack');
+  if (R.adaptive && S.adaptive) adaptiveOnAttack(w);
 }
 
 function block() {
@@ -966,7 +1272,7 @@ function block() {
     S.cBuff = true;
     SFX.counter();
     setTimeout(() => { play(FIG.P, 'attack'); }, 160);
-    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', '⚡ คำต่อไป ×2', P, 40, -40); shake(); hitstop(140); }, 160 + HIT_DELAY);
+    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', activeEndlessMod()?.id === 'parry' ? '⚡ คำต่อไป ×3' : '⚡ คำต่อไป ×2', P, 40, -40); shake(); hitstop(140); }, 160 + HIT_DELAY);
     addUlt(COUNTER_ULT); if (dmg) dealDamage(dmg, 'counter');
     if (R.pvp) pvSend({ t: 'blk', c: 1 });
   } else {
@@ -980,7 +1286,8 @@ function block() {
 
 function enemyStartCharge() {
   const e = S.enemy;
-  e.state = 'charge'; e.charge = 0; e.chargeMax = R.pvp ? PVP.charge : DIFF[cfg.diff].charge * FOE.charge * (FOE.boss && cfg.diff === 'hard' ? BOSS_HARD.charge : 1);
+  const blitzMult = activeEndlessMod()?.id === 'blitz' ? 0.8 : 1;
+  e.state = 'charge'; e.charge = 0; e.chargeMax = R.pvp ? PVP.charge : DIFF[cfg.diff].charge * FOE.charge * (FOE.boss && cfg.diff === 'hard' ? BOSS_HARD.charge : 1) * blitzMult;
   if (R.pvp) S.pvDmg = S.pvQ.shift();
   const lang = pickLang();
   const defs = (FOE.def || DEF)[lang];
@@ -994,7 +1301,8 @@ function enemyStartCharge() {
 }
 
 function enemyHit() {
-  const dmg = R.pvp ? S.pvDmg : Math.round(DIFF[cfg.diff].dmg * FOE.dmg);
+  const glassMult = activeEndlessMod()?.id === 'glass' ? 1.5 : 1;
+  const dmg = R.pvp ? S.pvDmg : Math.round(DIFF[cfg.diff].dmg * FOE.dmg * glassMult);
   S.def = null; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
   if (R.pvp) pvSend({ t: 'land', dmg: S.shields > 0 ? 0 : dmg });
   E.classList.remove('charging');
@@ -1026,8 +1334,23 @@ function enemyHit() {
 
 function mistake() {
   S.stats.errors++; tutEvent('mistake');
+  if (R && R.adaptive && S.adaptive) { S.adaptive.miss++; renderAdaptiveCoach(); }
   S.stamina = Math.max(0, S.stamina - 10 * R.mod.stamCost);
   if (FOE.bossMech === 'stealth') S.stealthPeek = gclock + 0.9;   // พิมพ์ผิดให้แวบเห็นคำกันค้าง
+  // บอสสุดท้าย (จักรพรรดิไร้เสียง): พิมพ์ผิดแล้วบอสฟื้นเลือด!
+  if (FOE.bossMech === 'final' && !R.practice && S.running) {
+    const h = S.enraged ? 8 : 6;
+    if (S.ehp < S.emax) {
+      S.ehp = Math.min(S.emax, S.ehp + h);
+      spark(E);
+      fx('bad', `🩸 ฟื้น +${h} HP`, E, 0, -35);
+    }
+  }
+  // กฎพิเศษ Endless (คำสาปเลือด): พิมพ์ผิดเสียเลือดเล็กน้อย (ไม่ถึงตาย)
+  if (activeEndlessMod()?.id === 'vamp' && S.running && S.php > 1) {
+    S.php = Math.max(1, S.php - 2);
+    fx('hurtp', '-2', P, 24, -22);
+  }
   SFX.err();
   anim($('#words'), 'err', 230);
   if (S.ultMode) anim($('#ultBox'), 'err', 230);
@@ -1645,7 +1968,9 @@ function cleanupActiveState() {
 function saveRunSnapshot(stageOverride) {
   if (!R || R.practice || R.bossMode || R.pvp) return;
   if (!R.endless && (!R.map || !R.at)) return;
-  const stage = stageOverride || (phase === 'fight' ? 'fight' : phase === 'pick' ? 'pick' : phase === 'shop' ? 'shop' : phase === 'story' ? 'bossStory' : CH && CH.map ? 'map' : (R.at && R.at.t === 'rest' ? 'rest' : R.at && R.at.t === 'event' ? 'event' : 'map'));
+  const stage = stageOverride || (phase === 'fight' ? 'fight' : phase === 'pick' ? 'pick' : phase === 'shop' ? 'shop'
+    : phase === 'story' ? (ST && ST.kind === 'mid' ? 'midStory' : ST && ST.kind === 'finalIntro' ? 'finalIntro' : 'bossStory')
+    : CH && CH.map ? 'map' : (R.at && R.at.t === 'rest' ? 'rest' : R.at && R.at.t === 'event' ? 'event' : 'map'));
   const snap = {
     v: 1, kind: R.endless ? 'endless' : 'story', stage,
     mode: cfg.mode, diff: cfg.diff,
@@ -1657,9 +1982,10 @@ function saveRunSnapshot(stageOverride) {
       maxCombo: R.maxCombo, ups: R.ups, bought: R.bought, taken: R.taken,
       mod: R.mod, stats: R.stats, storyBonus: R.storyBonus || null,
       endless: !!R.endless, wave: R.wave || 0, shopped: R.shopped || 0, bossOrder: R.bossOrder || null,
+      endlessMod: R.endlessMod || null, midStorySeen: !!R.midStorySeen, finalBoss: !!R.finalBoss,
       map: R.map ? R.map.map(row => row.map(n => ({ layer: n.layer, col: n.col, t: n.t, foe: n.foe || null, y: n.y, next: n.next }))) : null,
       atIdx: R.map && R.at ? [R.at.layer, R.at.col] : null,
-      trailIdx: R.map ? R.trail.map(n => [n.layer, n.col]) : null,
+      trailIdx: R.map ? R.trail.filter(n => n.col != null).map(n => [n.layer, n.col]) : null,
       at: R.endless ? R.at : null,
       trail: R.endless ? R.trail : null
     },
@@ -1721,19 +2047,20 @@ function continueRun() {
     revive: sr.revive, revived: !!sr.revived, cleared: sr.cleared, time: sr.time,
     maxCombo: sr.maxCombo, ups: sr.ups || [], bought: sr.bought || [], taken: sr.taken || {},
     mod: Object.assign(R.mod, sr.mod || {}), stats: Object.assign(R.stats, sr.stats || {}),
-    storyBonus: sr.storyBonus || null
+    storyBonus: sr.storyBonus || null,
+    endlessMod: sr.endlessMod || null, midStorySeen: !!sr.midStorySeen, finalBoss: !!sr.finalBoss
   });
   if (snap.kind === 'endless') {
     R.endless = true; R.wave = sr.wave || 1; R.shopped = sr.shopped || 0; R.bossOrder = sr.bossOrder || null;
     R.at = sr.at; R.trail = sr.trail || [];
   } else {
     R.map = sr.map;
-    R.at = sr.atIdx ? R.map[sr.atIdx[0]][sr.atIdx[1]] : R.map[0][0];
-    R.trail = (sr.trailIdx || [[0, 0]]).map(([l, c]) => R.map[l][c]);
+    R.at = sr.atIdx && R.map[sr.atIdx[0]] && R.map[sr.atIdx[0]][sr.atIdx[1]] ? R.map[sr.atIdx[0]][sr.atIdx[1]] : R.map[0][0];
+    R.trail = (sr.trailIdx || [[0, 0]]).filter(([l, c]) => R.map[l] && R.map[l][c]).map(([l, c]) => R.map[l][c]);
   }
   $('#startScr').hidden = true; $('#resultScr').hidden = true;
   if (snap.stage === 'fight' && snap.fight) {
-    const base = ENEMIES.find(e => e.id === snap.fight.foe.id) || ENEMIES[0];
+    const base = findEnemy(snap.fight.foe.id) || ENEMIES[0];
     FOE = { ...base, ...snap.fight.foe };
     startFight(snap.fight);
     toast('▶ กลับมาเล่นต่อ!');
@@ -1741,13 +2068,16 @@ function continueRun() {
   else if (snap.stage === 'shop') showShop(snap.shop || null);
   else if (snap.stage === 'rest') showRest();
   else if (snap.stage === 'event') showEvent(snap.eventIdx);
+  else if (snap.stage === 'midStory') showMidCutscene(R.at);
+  else if (snap.stage === 'finalIntro') showFinalBossStory(false);
   else if (snap.stage === 'bossStory') showStory(R.at);
   else showMap();
 }
 function restartGame() {
-  const mode = R ? { practice: R.practice, bossMode: R.bossMode, bossId: R.bossId, endless: R.endless } : {};
+  const mode = R ? { practice: R.practice, adaptive: R.adaptive, bossMode: R.bossMode, bossId: R.bossId, endless: R.endless } : {};
   cleanupActiveState();
   clearSavedRun();
+  if (mode.adaptive) return startAdaptiveTraining();
   if (mode.practice) return startPractice();
   if (mode.bossMode) return startBossChallenge(mode.bossId);
   if (mode.endless) return startEndless();
@@ -1772,6 +2102,7 @@ function wordHTML(w, buf = S.buf) {
   const m = match(buf, w);
   const n = m.ok ? m.n : 0;
   const swapMap = (phase === 'fight' && S && S.running && S.keySwap && !S.ultMode) ? S.keySwap.map : null;
+  const weakSet = (phase === 'fight' && R && R.adaptive && S && S.adaptive) ? S.adaptive.keySet : null;
   let items = w.raw.map((c, i) => ({ c, i }));
   if (w.mirror) items = mirrorItems(items);
   return items.map(({ c, i }) => {
@@ -1781,6 +2112,7 @@ function wordHTML(w, buf = S.buf) {
     else if (i === n - 1 && m.partial) cls = 'part';
     else if (i === n && m.ok) cls = 'next';
     if (swapMap && swapMap[c.b] && cls !== 'done') cls += ' swapped';
+    if (weakSet && cls !== 'done' && (weakSet.has(c.b) || weakSet.has(c.b.toLowerCase()) || c.m.some(mk => weakSet.has(mk)))) cls += ' weak-ch';
     return `<span class="${cls}">${esc(txt)}</span>`;
   }).join('');
 }
@@ -1812,7 +2144,7 @@ function renderWords() {
     if (S.twins && w.twin != null && S.twins[w.twin]) tags.push(S.twins[w.twin].icon + ' ' + S.twins[w.twin].name);
     if (!w.trap && letterMult(w) > 1) tags.push('🔠×' + letterMult(w).toFixed(1).replace(/\.0$/, ''));
     el.querySelector('.tag').textContent = tags.join(' ');
-    el.querySelector('.tier').textContent = w.trap ? '☠️ คำหลอก! อย่าพิมพ์' : (w.mirror ? '🪞 ◀ กลับด้าน · ' : '') + TIER_LBL[i];
+    el.querySelector('.tier').textContent = w.trap ? '☠️ คำหลอก! อย่าพิมพ์' : w.decree ? '👑 ประกาศิตต่อเนื่อง' : (w.mirror ? '🪞 ◀ กลับด้าน · ' : '') + TIER_LBL[i];
     if (elBadge) {
       elBadge.innerHTML = w.trap ? '<i>☠️</i><small>หลอก</small>' : (w.elem && ELEMENTS[w.elem] ? `<i>${ELEMENTS[w.elem].icon}</i><small>${ELEMENTS[w.elem].name}</small>` : '');
       elBadge.style.color = w.trap ? '#fca5a5' : (w.elem && ELEMENTS[w.elem] ? ELEMENTS[w.elem].col : '');
@@ -1826,17 +2158,19 @@ function renderWords() {
       dmgEl.className = 'dmg';
     } else {
       const dmg = atkDmg(w, i);
-      dmgEl.textContent = '⚔ ' + dmg + (S.cBuff ? ` · ⚡สวน ×${1 + (COUNTER_NEXT - 1) * R.mod.counterMult}` : '') + (em > 1 ? ` · แพ้ทาง ×${em}` : em < 1 ? ' · ต้าน ×0.75' : '');
-      dmgEl.className = 'dmg' + (em > 1 || S.cBuff ? ' super' : em < 1 ? ' resist' : '');
+      const cm = activeEndlessMod()?.id === 'parry' ? 3 : (1 + (COUNTER_NEXT - 1) * R.mod.counterMult);
+      dmgEl.textContent = '⚔ ' + dmg + (w.decree ? ' · 💥 ทลายผนึก ×1.65' : '') + (S.cBuff ? ` · ⚡สวน ×${cm}` : '') + (em > 1 ? ` · แพ้ทาง ×${em}` : em < 1 ? ' · ต้าน ×0.75' : '');
+      dmgEl.className = 'dmg' + (em > 1 || S.cBuff || w.decree ? ' super' : em < 1 ? ' resist' : '');
     }
     const m = match(S.buf, w);
     el.classList.toggle('trap', !!w.trap);
+    el.classList.toggle('decree', !!w.decree);
     el.classList.toggle('mirror', !!w.mirror);
     el.classList.toggle('stealth', !!w.stealth);
     el.classList.toggle('el-fire', !w.trap && w.elem === 'fire');
     el.classList.toggle('el-water', !w.trap && w.elem === 'water');
     el.classList.toggle('el-wind', !w.trap && w.elem === 'wind');
-    el.classList.toggle('super', !w.trap && em > 1);
+    el.classList.toggle('super', !w.trap && (em > 1 || !!w.decree));
     el.classList.toggle('off', !!(S.ultMode || (S.buf !== '' && !m.ok) || (i === 2 && pvBusy())));
     el.classList.toggle('lock', !S.ultMode && S.buf !== '' && m.ok);
   });
@@ -1850,8 +2184,8 @@ function renderWords() {
 
 $('#ultBtn').onclick = () => { if (S && S.running && S.ult >= 100 && !S.ultMode) { tryUlt(); focusKB(true); } };
 
-// รูปหน้าศัตรูมุมขวาบน: art/portraits/<sprite>.png (เจนจาก AI Studio แล้ว snap ตารางพิกเซลจริง 149×149) · ไม่มีภาพ (เช่น PvP) = ใช้ไอคอน
-const PORTRAITS = new Set(['bandit', 'oni', 'ghost', 'queen', 'mirror', 'phantom', 'jester', 'twins']);
+// รูปหน้าศัตรูมุมขวาบน: art/portraits/<sprite>.png (เจนจาก AI Studio แล้ว snap ตารางพิกเซลจริง 149×149)
+const PORTRAITS = new Set(['bandit', 'oni', 'ghost', 'queen', 'mirror', 'phantom', 'jester', 'twins', 'overlord']);
 let portKey = null, lastPhp = null;
 function setPortrait() {
   const pi = $('#ePort i'), key = R && R.pvp ? 'pvp' : (FOE && (FOE.sprite || FOE.id)) || '';
@@ -1893,7 +2227,7 @@ function renderHUD() {
   setHtml($('#combo'), S.combo >= 2 ? `COMBO ${S.combo}<small>ดาเมจ ×${comboMult().toFixed(1)}</small>` : '');
   // แสดงธาตุ + จุดอ่อนศัตรู (ปิดในฝึกซ้อมและ PvP)
   if (!R.pvp && !R.practice && S.running) {
-    const baseTag = FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1);
+    const baseTag = FOE.finalBoss ? 'FINAL' : FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1);
     const elInfo = S.twins ? '🔴 แพ้ 💧 · 🔵 แพ้ 🌪️' : (S.elem && ELEMENTS[S.elem] ? `${ELEMENTS[S.elem].icon} แพ้ ${ELEMENTS[ELEMENTS[S.elem].weak].icon}` : '');
     setText($('#eTag'), elInfo ? `${baseTag} · ${elInfo}` : baseTag);
   }
@@ -1906,26 +2240,36 @@ function renderHUD() {
       `<div class="bar"><i style="width:${(t.hp / t.max * 100).toFixed(1)}%;background:${i === 0 ? '#ef4444' : '#38bdf8'}"></i></div></div>`
     ).join(''));
   } else th.hidden = true;
-  // แถบสถานะกลไกบอสใหม่ (และ Key Hint เลขไทยตอนสู้ภูตตัวเลข)
+  // แถบสถานะ: Adaptive Training / บอสพิเศษ & บอสสุดท้าย / กฎพิเศษ Endless / Key Hint ภูตตัวเลข
   const mb = $('#mechBar');
-  const numHint = !FOE.bossMech ? getThaiNumHint() : '';
-  const hasMech = !!(S.running && (FOE.bossMech || numHint));
+  const emod = activeEndlessMod();
+  const numHint = !FOE.bossMech && !(R && R.adaptive) ? getThaiNumHint() : '';
+  const hasMech = !!(S.running && ((R && R.adaptive && S.adaptive) || FOE.bossMech || emod || numHint));
   arena.classList.toggle('hasMech', hasMech);
   if (hasMech) {
     mb.hidden = false;
-    const mc = FOE.bossMech ? (FOE.bossMech + (S.enraged ? ' rage' : '')) : 'numhint';
+    const mc = (R && R.adaptive && S.adaptive) ? 'adaptive'
+      : FOE.bossMech ? (FOE.bossMech + (S.enraged ? ' rage' : ''))
+      : numHint ? 'numhint'
+      : 'endless';
     if (mb.className !== mc) mb.className = mc;
     // HUD v5: [ป้ายชื่อกลไก][ไอคอน][คำอธิบาย][ตัวนับ] — textContent ยังมีข้อความไทยเดิม (เทสต์เช็ก 'กระจก')
     const mset = (tag, ic, tx, ct) => {
       setHtml(mb, `<b class="tg">${tag}</b><span class="ic">${ic}</span><span class="tx">${tx}</span>${ct ? `<em class="ct">${ct}</em>` : ''}`);
     };
-    if (FOE.bossMech === 'swap' && S.keySwap) {
+    if (R && R.adaptive && S.adaptive) {
+      const A = S.adaptive;
+      mset('ADAPTIVE', '🎯', `ฝึกแป้นพลาดบ่อย: ${A.keys.map(k => `<kbd>${esc(dispChar(k))}</kbd>`).join(' ')}`, `${A.done}/${A.goal}`);
+    } else if (FOE.bossMech === 'final') {
+      mset('OVERLORD', '👑', S.enraged ? 'ประกาศิตต่อเนื่อง! พิมพ์ผิดบอสฟื้น +8 HP · ทลายช่องขวาเพื่อโบนัส ×1.65' : 'จักรพรรดิไร้เสียง — พิมพ์ผิดบอสฟื้น +6 HP · เน้นความแม่นยำต่อเนื่อง!');
+    } else if (FOE.bossMech === 'swap' && S.keySwap) {
       const rem = Math.max(0, Math.ceil(S.keySwap.nextAt - gclock));
       mset('KEY SWAP', '🔄', `สลับแป้น: ${S.keySwap.pairs.map(([a, b]) => `<kbd>${a}</kbd>⇄<kbd>${b}</kbd>`).join(' · ')}`, `${rem} วิ`);
     } else if (FOE.bossMech === 'mirror') mset('MIRROR', '🪞', S.enraged ? 'โหมดกระจกเต็มรูปแบบ — อ่านขวาไปซ้ายทุกช่อง!' : 'จอมกระจก — อ่านคำกลับด้านจากขวาไปซ้าย แล้วพิมพ์คำจริง');
     else if (FOE.bossMech === 'stealth') mset('STEALTH', '👁️', 'ภูตล่องหน — คำจะค่อยๆ จางหาย จำแล้วพิมพ์สัมผัส!');
     else if (FOE.bossMech === 'twins') mset('TWINS', '👯', 'บอสแฝด — ดูเป้าหมาย 🔴 อัคคี / 🔵 วารี ที่มุมขวาของแต่ละช่อง');
     else if (numHint) mset('KEY HINT', '⌨', numHint);
+    else if (emod) mset(emod.name, emod.icon, emod.desc);
   } else mb.hidden = true;
 
   if (S.def) {
@@ -1935,7 +2279,8 @@ function renderHUD() {
     const gold = rem <= counterWin(), early = defEarly();
     $('#defBox').classList.toggle('counter', gold && !early);
     $('#defBox').classList.toggle('early', gold && early);
-    setText($('#defBox .lbl'), gold && early ? 'เริ่มพิมพ์ก่อนช่วงทอง = กันได้ แต่ไม่สวนกลับ' : gold ? '⚡ เริ่มพิมพ์ตอนนี้ให้จบทัน = สวนกลับ (คำต่อไป ×2)' : R.pvp ? `คู่แข่งปล่อยท่าหนัก ${S.pvDmg}! พิมพ์เพื่อกัน` : 'ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน');
+    const px = activeEndlessMod()?.id === 'parry' ? '×3' : '×2';
+    setText($('#defBox .lbl'), gold && early ? 'เริ่มพิมพ์ก่อนช่วงทอง = กันได้ แต่ไม่สวนกลับ' : gold ? `⚡ เริ่มพิมพ์ตอนนี้ให้จบทัน = สวนกลับ (คำต่อไป ${px})` : R.pvp ? `คู่แข่งปล่อยท่าหนัก ${S.pvDmg}! พิมพ์เพื่อกัน` : 'ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน');
   }
   if (S.ultMode) {
     const f = S.ultTime / S.ultMax;
@@ -1976,7 +2321,7 @@ function update(dt) {
     if (S.ultTime <= 0) ultFail();
     return;
   }
-  if (S.tut && !S.tut.enemyOn) return;   // ตอนฝึก ศัตรูโจมตีเฉพาะขั้นป้องกัน
+  if ((S.tut && !S.tut.enemyOn) || (R && R.adaptive)) return;   // ตอนฝึก ศัตรูโจมตีเฉพาะขั้นป้องกัน / Adaptive ไม่ชาร์จตี
   const e = S.enemy;
   if (e.state === 'idle') { if (R.pvp ? S.pvQ.length : (e.t -= dt) <= 0) enemyStartCharge(); }
   else if (e.state === 'charge') { e.charge += dt; if (e.charge >= e.chargeMax) enemyHit(); }
@@ -2009,7 +2354,7 @@ function banner(title, sub) {
   anim(b, 'show', 2500);
 }
 
-function startRun() {
+function startRun(opts) {
   clearSavedRun();
   R = newRun();
   if (HELP) showHelp(false);
@@ -2017,14 +2362,16 @@ function startRun() {
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   R.map = genMap();
   ST = null; R.ending = null; hideCineUI();
+  if (opts && typeof opts === 'object' && opts.withIntro) return showOpeningCutscene(false);
   enterNode(R.map[0][0]);
 }
 
 /* ---------- เดินบนแผนที่ ---------- */
-function enterNode(nd) {
+function enterNode(nd, skipMid) {
   R.at = nd;
   if (R.trail[R.trail.length - 1] !== nd) R.trail.push(nd);
   $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true;
+  if (!skipMid && !R.endless && !R.midStorySeen && nd.layer === 3) return showMidCutscene(nd, false);
   if (nd.t === 'boss') return showStory(nd);
   if (nd.foe) { FOE = makeFoe(nd); return startFight(); }
   if (nd.t === 'shop') return showShop();
@@ -2189,12 +2536,15 @@ function startFight(restore) {
     R.storyBonus = null;
   }
   $('#eName').textContent = FOE.name;
-  setText($('#eTag'), FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1));
-  const where = R.bossMode ? '👑 ท้าดวลบอส'
-    : R.endless ? `♾ ด่าน ${R.wave}` + (META.endless ? ` · สถิติ ${META.endless}` : '')
+  setText($('#eTag'), FOE.finalBoss ? 'FINAL' : FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1));
+  const emod = activeEndlessMod();
+  const where = R.bossMode ? (FOE.finalBoss ? '👑 บอสสุดท้าย' : '👑 ท้าดวลบอส')
+    : R.endless ? `♾ ด่าน ${R.wave}` + (emod ? ` · ${emod.icon} ${emod.name}` : (META.endless ? ` · สถิติ ${META.endless}` : ''))
+    : FOE.finalBoss ? '👑 ยอดหอคอยต้องห้าม'
     : `ชั้น ${R.at.layer + 1} / ${MAP_LAYERS}`;
   $('#bottom .hint').innerHTML = '<kbd>Esc</kbd> หยุดเกม · พิมพ์คำไหนก็ได้ใน 3 ช่อง';
-  $('#wave').textContent = (R.bossMode ? '' : FOE.boss ? 'บอส · ' : FOE.elite ? 'ศัตรูเก่ง · ' : '') + where;
+  $('#wave').textContent = (R.bossMode || FOE.finalBoss ? '' : FOE.boss ? 'บอส · ' : FOE.elite ? 'ศัตรูเก่ง · ' : '') + where;
+  if (R.adaptive && R._adaptive) S.adaptive = R._adaptive;
   [0, 1, 2].forEach(i => { const el = $('#s' + i); if (el) el.style.removeProperty('--fade'); newSlotWord(i); });
   if (FOE.bossMech === 'swap') rollKeySwap(true);
   phase = 'fight'; loadUltFrames();
@@ -2215,10 +2565,14 @@ function endFight(win) {
   S.running = false; S.stats.end = performance.now();
   S.def = null; E.classList.remove('charging'); $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#mechBar').hidden = true; $('#twinsHud').hidden = true;
   if (R.pvp) return pvEnd(win);
-  // รวมสถิติเข้ารัน
+  // รวมสถิติเข้ารัน + สะสมแป้นที่พลาดบ่อยลง META.miss เพื่อใช้ในโหมด Adaptive Training
   const st = S.stats, T = R.stats;
   for (const k of ['correct', 'errors', 'words', 'blocks', 'counters']) T[k] += st[k];
-  for (const [c, n] of Object.entries(st.miss)) T.miss[c] = (T.miss[c] || 0) + n;
+  for (const [c, n] of Object.entries(st.miss)) {
+    T.miss[c] = (T.miss[c] || 0) + n;
+    if (!R.practice) { META.miss = META.miss || {}; META.miss[c] = (META.miss[c] || 0) + n; }
+  }
+  if (!R.practice && Object.keys(st.miss).length) saveMeta();
   R.time += Math.round((S.activeTime || 0) * 1000) || (st.end - st.start); R.maxCombo = Math.max(R.maxCombo, S.maxCombo);
   R.php = S.php; R.shields = S.shields;
   let coins = 0;
@@ -2428,17 +2782,18 @@ function showResult(win) {
   const secs = Math.round(R.time / 1000);
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   if (R.bossMode) {
+    const reward = FOE.finalBoss ? 30 : 15;
     $('#resTitle').textContent = win ? `👑 โค่น${FOE.name}!` : 'แพ้...';
-    $('#resSub').textContent = `ท้าดวลบอส ${FOE.icon} ${FOE.name} · ความยาก${DIFF[cfg.diff].label} · ${{ th: 'ไทยล้วน', en: 'อังกฤษล้วน', bi: 'สองภาษา' }[cfg.mode]}`;
+    $('#resSub').textContent = `${FOE.finalBoss ? 'ท้าดวลบอสสุดท้าย' : 'ท้าดวลบอส'} ${FOE.icon} ${FOE.name} · ความยาก${DIFF[cfg.diff].label} · ${{ th: 'ไทยล้วน', en: 'อังกฤษล้วน', bi: 'สองภาษา' }[cfg.mode]}`;
     $('#resPath').innerHTML = '';
     $('#resStats').innerHTML =
       stat(wpm, 'WPM เฉลี่ย') + stat(acc.toFixed(1) + '%', 'ความแม่นยำ') + stat(R.maxCombo, 'คอมโบสูงสุด') +
       stat(st.words, 'คำที่โจมตี') + stat(`${st.blocks}/${st.counters}`, 'กัน / สวนกลับ') +
       stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลาในไฟต์');
-    let gainHtml = 'ยังไม่ได้เศษคริสตัล — โค่นบอสให้ได้เพื่อรับ 15 💎';
+    let gainHtml = `ยังไม่ได้เศษคริสตัล — โค่นบอสให้ได้เพื่อรับ ${reward} 💎`;
     if (win) {
-      META.shards += 15; META.total += 15; saveMeta();
-      gainHtml = `<span class="shard">+15 💎</span> โบนัสท้าดวลบอส · มีทั้งหมด <span class="shard">${META.shards} 💎</span>`;
+      META.shards += reward; META.total += reward; saveMeta();
+      gainHtml = `<span class="shard">+${reward} 💎</span> โบนัสท้าดวลบอส · มีทั้งหมด <span class="shard">${META.shards} 💎</span>`;
     }
     const rg = $('#resGain'); rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
     $('#resUps').innerHTML = '—';
@@ -2451,7 +2806,8 @@ function showResult(win) {
     kb.value = ''; MENU_BUF = ''; blurKB(); focusKB();
     return;
   }
-  $('#resTitle').textContent = win ? 'พิชิตรัน!' : 'แพ้...'; $('#againBtn').innerHTML = '🔄 เล่นใหม่ <kbd>Enter</kbd>';
+  $('#resTitle').textContent = win ? (R.ending === 'true' ? '👑 ตำนานแห่งคีย์บอร์ด!' : 'พิชิตรัน!') : 'แพ้...';
+  $('#againBtn').innerHTML = '🔄 เล่นใหม่ <kbd>Enter</kbd>';
   const endN = Object.keys(META.endings || {}).length, EN = win && R.ending && ENDINGS[R.ending];
   $('#resSub').textContent = (EN ? `ฉากจบ "${EN.icon} ${EN.name}" (ปลดล็อก ${endN}/${Object.keys(ENDINGS).length}) · ` : '') + (win ? `โค่น${FOE.name}ได้แล้ว` : `พ่ายให้${FOE.name} ที่ชั้น ${R.at.layer + 1} / ${MAP_LAYERS}`) +
     ` · ความยาก${DIFF[cfg.diff].label} · ${{ th: 'ไทยล้วน', en: 'อังกฤษล้วน', bi: 'สองภาษา' }[cfg.mode]}`;
@@ -2464,7 +2820,8 @@ function showResult(win) {
     stat(`${R.earned}`, 'เหรียญที่หาได้');
   const parts = runShards(win), gain = parts.reduce((a, p) => a + p[1], 0);
   META.shards += gain; META.total += gain; META.runs++; if (win) META.wins++; META.best = Math.max(META.best, R.cleared); saveMeta();
-  const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักไฟต์ก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
+  const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักไฟต์ก่อนนะ') +
+    (R.ending === 'true' ? ' · <span class="shard">👑 โบนัสฉากจบแท้ +40 💎</span>' : '') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
     (R.revived ? ' · 🪽 ใช้ขนนกฟีนิกซ์แล้ว' : '');
   rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
   $('#resUps').innerHTML = (R.ups.length ? R.ups.map(esc).join(' · ') : '—') +
@@ -2487,7 +2844,10 @@ function renderMetaBar() {
   $('#startMeta').innerHTML = `<span class="shard">💎 <b>${META.shards}</b></span>` + (META.runs
     ? `<span>เล่น <b>${META.runs}</b> รัน</span><span>พิชิต <b>${META.wins}</b></span><span>ไกลสุด <b>${META.best}</b> ชั้น</span>` +
       (n ? `<span>ฉากจบ <b>${n}/${Object.keys(ENDINGS).length}</b></span>` : '')
-    : META.endless ? '' : '<span>ยังไม่เคยเล่น — ลุยรันแรกเลย!</span>') + (META.endless ? `<span>♾ ไกลสุด <b>${META.endless}</b> ด่าน</span>` : '');
+    : META.endless ? '' : '<span>ยังไม่เคยเล่น — ลุยรันแรกเลย!</span>') + (META.endless ? `<span>♾ ไกลสุด <b>${META.endless}</b> ด่าน</span>` : '') +
+    `<button type="button" class="ts-chip" id="storyChip" title="เปิดโรงฉายเนื้อเรื่อง 4 องก์">📖 เนื้อเรื่อง</button>`;
+  const sc = $('#storyChip');
+  if (sc) sc.onclick = showStoryTheater;
   updateContinueBtn();
   renderMenu();
 }
@@ -2499,6 +2859,15 @@ function showMeta() {
   const dual = (obj, kind) => ({ w: makeWord(obj[L], L, kind), ws: Object.entries(obj).map(([l, t]) => makeWord(t, l, kind)) });
   MT = { buf: '', back, opts: PERKS.map(p => ({ p, ...dual(p.w, 'perk') })), exit: dual(META_EXIT, 'exit'), reset: dual(META_RESET, 'exit'), armed: 0 };
   $('#metaSub').textContent = `เล่นมาแล้ว ${META.runs} รัน · พิชิต ${META.wins} · ได้เศษคริสตัลรวม ${META.total} 💎`;
+  const mw = $('#metaWeak');
+  if (mw) {
+    const wk = topWeakKeys(cfg.mode, 6, true);
+    if (wk.length) {
+      mw.hidden = false;
+      mw.innerHTML = `<span>🎯 แป้นที่พลาดสะสม: ${wk.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ')}</span><button type="button" id="metaAdaptBtn">ฝึกเจาะจง</button>`;
+      $('#metaAdaptBtn').onclick = () => { $('#metaScr').hidden = true; startAdaptiveTraining(); };
+    } else mw.hidden = true;
+  }
   $('#metaCards').innerHTML = MT.opts.map((o, i) => `<button class="upc" data-i="${i}"><div class="ic">${o.p.icon}</div><div class="nm">${esc(o.p.name)}</div>` +
     `<div class="lv"></div><div class="ds">${esc(o.p.desc)}</div><div class="pr"></div><div class="w"></div></button>`).join('');
   $('#metaAct').innerHTML = `<button class="upc" data-a="exit"><div class="nm">⛩ กลับ</div><div class="w"></div></button>` +
@@ -2692,6 +3061,10 @@ function endlessFoe(w) {
   const sc = w - 1;
   if (w % ENDLESS_BOSS === 0) {
     const k = w / ENDLESS_BOSS - 1;
+    // ด่าน 30, 60, ... ส่งบอสสุดท้าย "จักรพรรดิไร้เสียง" ลงมาทดสอบ (ด่าน 5..25 หมุนเวียน 5 บอสหลักครบทุกตัว)
+    if (w % 30 === 0) {
+      return { nd: { t: 'boss', foe: FINAL_BOSS.id, layer: sc }, foe: { ...FINAL_BOSS, hp: Math.round(FINAL_BOSS.hp * (1 + 0.35 * k)), dmg: FINAL_BOSS.dmg * (1 + 0.1 * k) } };
+    }
     if (!R.bossOrder) R.bossOrder = shuffle(BOSS_IDS);
     const bid = R.bossOrder[k % R.bossOrder.length];
     const b = ENEMIES.find(e => e.id === bid);   // หมุนเวียนบอสทั้ง 5 ตัวทุกรอบ 5 ด่าน
@@ -2703,11 +3076,17 @@ function endlessFoe(w) {
     foe: { ...base, hp: Math.round(base.hp * (1 + 0.1 * sc) * (el ? 1.25 : 1)), dmg: base.dmg * Math.min(2.2, 1 + 0.05 * sc) * (el ? 1.2 : 1),
       idle: base.idle * Math.max(0.6, 1 - 0.02 * sc) * (el ? 0.9 : 1), elite: el, name: (el ? 'ยอด' : '') + base.name } };
 }
+function rollEndlessMod() {
+  const pool = ENDLESS_MODS.filter(m => m.id !== R.endlessMod);
+  const chosen = pick(pool.length ? pool : ENDLESS_MODS);
+  R.endlessMod = chosen.id;
+  return chosen;
+}
 function startEndless() {
   clearSavedRun();
   if (HELP) showHelp(false);
   PAUSED = false; $('#pauseScr').hidden = true;
-  R = newRun(); R.endless = true; R.wave = 0; R.shopped = 0;
+  R = newRun(); R.endless = true; R.wave = 0; R.shopped = 0; R.endlessMod = null;
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   ST = null; hideCineUI();
   endlessNext();
@@ -2715,10 +3094,14 @@ function startEndless() {
 function endlessNext() {
   if (R.wave && R.wave % ENDLESS_BOSS === 0 && R.shopped !== R.wave) { R.shopped = R.wave; return showShop(); }
   R.wave++;
+  let newMod = null;
+  // หมุนเวียนกฎพิเศษทุก 5 ด่าน เริ่มตั้งแต่ด่าน 6 (หลังจบบอส+ร้านชุดแรก)
+  if (R.wave >= 6 && (R.wave - 1) % ENDLESS_BOSS === 0) newMod = rollEndlessMod();
   const { nd, foe } = endlessFoe(R.wave);
   R.at = nd; R.trail.push(nd); FOE = foe;
   $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true;
   startFight();
+  if (newMod) banner(`♾ กฎพิเศษด่าน ${R.wave}–${R.wave + ENDLESS_BOSS - 1}`, `${newMod.icon} ${newMod.name} — ${newMod.desc}`);
   if (R.wave > 1 && R.wave === META.endless + 1) toast('🏆 ทำลายสถิติเดิมแล้ว!');
 }
 const again = () => (R && R.bossMode ? () => startBossChallenge(R.bossId) : R && R.endless ? startEndless : () => startRun(true))();
@@ -2727,10 +3110,11 @@ function showEndlessResult() {
   const wpm = Math.round(st.correct / 5 / min);
   const acc = st.correct + st.errors ? (st.correct / (st.correct + st.errors) * 100) : 100;
   const secs = Math.round(R.time / 1000), prev = META.endless || 0, rec = R.cleared > prev;
+  const emod = activeEndlessMod();
   $('#resultScr').classList.toggle('win', rec);
   $('#resultScr').classList.toggle('lose', !rec);
   $('#resTitle').textContent = rec ? '♾ สถิติใหม่!' : '♾ จบ Endless';
-  $('#resSub').textContent = `พ่ายให้${FOE.name} ที่ด่าน ${R.wave}` + (rec ? (prev ? ` · ทำลายสถิติเดิม ${prev} ด่าน` : '') : ` · สถิติ ${prev} ด่าน`) +
+  $('#resSub').textContent = `พ่ายให้${FOE.name} ที่ด่าน ${R.wave}` + (emod ? ` (${emod.icon} ${emod.name})` : '') + (rec ? (prev ? ` · ทำลายสถิติเดิม ${prev} ด่าน` : '') : ` · สถิติ ${prev} ด่าน`) +
     ` · ความยาก${DIFF[cfg.diff].label} · ${{ th: 'ไทยล้วน', en: 'อังกฤษล้วน', bi: 'สองภาษา' }[cfg.mode]}`;
   $('#resPath').innerHTML = trailHTML();
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -2755,6 +3139,106 @@ function showEndlessResult() {
 }
 $('#endlessBtn').onclick = startEndless;
 
+/* ================= โหมดฝึกเจาะจงแป้นพลาดบ่อย (Adaptive Training จาก META.miss) ================= */
+const ADAPT_FALLBACK = { th: ['ฆ', 'ธ', 'ศ', 'ฐ', '่', '้'], en: ['q', 'z', 'x', 'p', 'v', 'b'] };
+function topWeakKeys(mode = cfg.mode, limit = 6, realOnly = false) {
+  const src = META.miss || {};
+  const entries = Object.entries(src).filter(([c, n]) => {
+    if (n <= 0 || !c || c === ' ') return false;
+    if (mode === 'th') return isThai(c);
+    if (mode === 'en') return !isThai(c) && /^[a-zA-Z0-9.,!?'";:\-()]$/.test(c);
+    return isThai(c) || /^[a-zA-Z0-9.,!?'";:\-()]$/.test(c);
+  }).sort((a, b) => b[1] - a[1]).slice(0, limit);
+  if (entries.length || realOnly) return entries;
+  const fb = mode === 'en' ? ADAPT_FALLBACK.en : mode === 'bi' ? ADAPT_FALLBACK.th.slice(0, 3).concat(ADAPT_FALLBACK.en.slice(0, 3)) : ADAPT_FALLBACK.th;
+  return fb.map(c => [c, 0]);
+}
+function buildAdaptivePool(keys, lang) {
+  const keySet = new Set(keys.map(k => lang === 'en' ? k.toLowerCase() : k));
+  const out = { s: [], m: [], l: [] };
+  const all = { s: new Set(), m: new Set(), l: new Set() };
+  for (const cat of Object.values(WORD_BANK[lang])) for (const t of TIERS) cat[t].forEach(w => all[t].add(w));
+  for (const b of Object.values(BOSS_WORDS)) for (const t of TIERS) b[lang][t].forEach(w => all[t].add(w));
+  for (const t of TIERS) {
+    const scored = [...all[t]].map(w => {
+      const s = lang === 'en' ? w.toLowerCase() : w;
+      let sc = 0;
+      for (const ch of s) if (keySet.has(ch)) sc++;
+      return { w, sc };
+    }).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
+    const picked = scored.slice(0, 48).map(x => x.w);
+    out[t] = picked.length >= 4 ? picked : [...picked, ...WORDS[lang][t].slice(0, 12)];
+  }
+  return out;
+}
+function renderAdaptiveCoach() {
+  const A = S && S.adaptive;
+  if (!A) return;
+  const acc = S.stats.correct + S.stats.errors ? Math.round(S.stats.correct / (S.stats.correct + S.stats.errors) * 100) : 100;
+  $('#coachStep').textContent = `🎯 ฝึกแป้นที่พลาด ${A.done}/${A.goal}`;
+  $('#coachText').innerHTML = (A.fromMeta ? 'คัดคำจากแป้นที่คุณพิมพ์พลาดสะสม: ' : 'ยังไม่พบสถิติพลาด — ฝึกแป้นปราบเซียน: ') +
+    A.keys.map(k => `<kbd>${esc(dispChar(k))}</kbd>`).join(' ') + '<br><small>ตัวอักษรสีทองคือแป้นเป้าหมาย · พิมพ์ครบ 12 คำเพื่อลดแต้มพลาดและรับ +5 💎</small>';
+  coach(`ทำได้ ${A.done} / ${A.goal} คำ · ความแม่นยำ ${acc}% · โดนแป้นเป้า ${A.targetHits} ครั้ง`, A.done >= A.goal);
+}
+function startAdaptiveTraining(customKeys) {
+  if (HELP) showHelp(false);
+  cleanupActiveState();
+  PAUSED = false; $('#pauseScr').hidden = true;
+  const raw = Array.isArray(customKeys) && customKeys.length
+    ? customKeys.map(k => [k, META.miss[k] || 1])
+    : topWeakKeys(cfg.mode, 6, false);
+  const keys = raw.map(x => x[0]);
+  const fromMeta = raw.some(x => x[1] > 0);
+  const pool = { th: buildAdaptivePool(keys, 'th'), en: buildAdaptivePool(keys, 'en') };
+  const keySet = new Set(keys.flatMap(k => isThai(k) ? [k] : [k.toLowerCase(), k.toUpperCase()]));
+  R = newRun(); R.practice = true; R.adaptive = true; R.at = { layer: 0 }; R.trail = [R.at];
+  R._adaptive = { keys, keySet, fromMeta, pool, goal: 12, done: 0, miss: 0, targetHits: 0 };
+  $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; $('#metaScr').hidden = true;
+  SHOP = null; ST = null; hideCineUI();
+  FOE = ENEMIES[0];
+  startFight();
+  S.ult = 0; S.shields = 0;
+  $('#wave').textContent = '🎯 ฝึกแป้นที่พลาด'; setText($('#eTag'), 'ADAPTIVE');
+  $('#legend').hidden = true; $('#coach').hidden = false;
+  const ca = $('#coachAdapt'); if (ca) { ca.textContent = '← ฝึกพื้นฐาน 4 ขั้น'; ca.onclick = startPractice; }
+  renderAdaptiveCoach();
+}
+function adaptiveOnAttack(w) {
+  const A = S && S.adaptive;
+  if (!A || !S.running) return;
+  A.done++;
+  for (const ch of w.text) if (A.keySet.has(ch) || A.keySet.has(ch.toLowerCase())) A.targetHits++;
+  renderAdaptiveCoach();
+  if (A.done >= A.goal) adaptiveFinish();
+}
+function adaptiveFinish() {
+  const A = S && S.adaptive;
+  const st = S ? S.stats : { correct: 0, errors: 0 };
+  const acc = st.correct + st.errors ? Math.round(st.correct / (st.correct + st.errors) * 100) : 100;
+  const mins = Math.max(1 / 60, (S && S.activeTime || 1) / 60);
+  const wpm = Math.round(st.correct / 5 / mins);
+  // ลดแต้มความผิดพลาดสะสมของแป้นที่เพิ่งฝึกสำเร็จ (ถ้าแม่น ≥ 85%)
+  if (A && META.miss && acc >= 85) {
+    for (const k of A.keys) {
+      if (!META.miss[k]) continue;
+      const next = Math.floor(META.miss[k] * 0.5);
+      if (next <= 0) delete META.miss[k]; else META.miss[k] = next;
+    }
+  }
+  META.shards += 5; META.total += 5; saveMeta();
+  tutStop(); SFX.win();
+  showChoice({
+    title: '🎯 ฝึกแป้นที่พลาดครบแล้ว!',
+    sub: `WPM ${wpm} · ความแม่นยำ ${acc}% · ฝึกแป้นเป้า ${A ? A.targetHits : 0} ครั้ง · รับ +5 💎` + (acc >= 85 ? ' · ลดแต้มพลาดสะสมแล้ว!' : ''),
+    lobbyMenu: true,
+    opts: [
+      { icon: '🎯', name: 'ฝึกแป้นพลาดต่อ', desc: 'สุ่มชุดคำใหม่จากแป้นที่ยังพลาดบ่อย', word: { th: 'ซ้อม', en: 'drill' }, fn: () => startAdaptiveTraining(), end: 1 },
+      { icon: '⚔', name: 'เริ่มเกมจริง', desc: 'ลุยแผนที่ 7 ชั้น จนถึงบอส', word: { th: 'เริ่ม', en: 'go' }, fn: () => startRun(false), end: 1 },
+      { icon: '🏠', name: 'กลับ Lobby', desc: 'ไปหน้าแรก', word: { th: 'ล็อบบี้', en: 'lobby' }, fn: toMenu, end: 1 }
+    ]
+  });
+}
+
 /* ================= โหมดฝึกซ้อม (เมนู "ฝึกซ้อม" / พิมพ์ ฝึก หรือ train) =================
    ไฟต์จริงกับโจรค้อนคีย์ แต่ไม่มีใครตาย (R.practice) — สอนทีละขั้น: โจมตี → คอมโบ → ป้องกัน → ท่าไม้ตาย
    ศัตรูโจมตีเฉพาะขั้นป้องกัน (S.tut.enemyOn) ชาร์จช้า 4 วิ · ท่าไม้ตายให้เวลา ×2 พลาดคืนเกจ */
@@ -2778,7 +3262,7 @@ function coach(prog, ok) { $('#coachProg').innerHTML = prog || ''; $('#coach').c
 function startPractice() {
   if (HELP) showHelp(false);
   PAUSED = false; $('#pauseScr').hidden = true;
-  R = newRun(); R.practice = true; R.at = { layer: 0 }; R.trail = [R.at];
+  R = newRun(); R.practice = true; R.adaptive = false; R.at = { layer: 0 }; R.trail = [R.at];
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   ST = null; hideCineUI();
   FOE = ENEMIES[0];
@@ -2787,6 +3271,7 @@ function startPractice() {
   $('#wave').textContent = '🎓 โหมดฝึกซ้อม'; setText($('#eTag'), 'ฝึก');
   S.tut = { i: -1, id: '', n: 0, enemyOn: false, busy: false };
   $('#legend').hidden = true; $('#coach').hidden = false;
+  const ca = $('#coachAdapt'); if (ca) { ca.textContent = '🎯 ฝึกแป้นที่พลาด'; ca.onclick = () => startAdaptiveTraining(); }
   tutNext();
 }
 function tutNext() {
@@ -2827,9 +3312,10 @@ function tutEvent(ev) {
   }
 }
 function tutStop() {
-  if (S) { S.running = false; S.tut = null; S.def = null; }
+  if (S) { S.running = false; S.tut = null; S.adaptive = null; S.def = null; }
+  if (R) R.adaptive = false;
   clearFocus(); E.classList.remove('charging'); play(FIG.E, 'idle');
-  $('#coach').hidden = true; $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#legend').hidden = false;
+  $('#coach').hidden = true; $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#mechBar').hidden = true; $('#legend').hidden = false;
 }
 function toMenu() {
   if (HELP) showHelp(false);
@@ -2843,10 +3329,11 @@ function tutFinish() {
   tutStop(); lsSet(TUT_KEY, '1'); $('#practiceNew').hidden = true; SFX.win();
   showChoice({ title: '🎓 ฝึกครบแล้ว!', sub: 'พิมพ์คำ = ตี · กล่องแดง = กัน · Tab = ท่าไม้ตาย · Esc = หยุด — พิมพ์คำใต้การ์ดเพื่อเลือก', lobbyMenu: true, opts: [
     { icon: '⚔', name: 'เริ่มเกมจริง', desc: 'ลุยแผนที่ 7 ชั้น จนถึงบอส', word: { th: 'เริ่ม', en: 'go' }, fn: () => startRun(false), end: 1 },
+    { icon: '🎯', name: 'ฝึกแป้นที่พลาด', desc: 'คัดคำเฉพาะแป้นที่คุณพลาดบ่อย', word: { th: 'แป้น', en: 'drill' }, fn: () => startAdaptiveTraining(), end: 1 },
     { icon: '🔁', name: 'ฝึกอีกรอบ', desc: 'ทวนทั้ง 4 ขั้นอีกครั้ง', word: { th: 'ซ้อม', en: 'again' }, fn: startPractice, end: 1 },
     { icon: '🏠', name: 'กลับ Lobby', desc: 'ไปหน้าแรก', word: { th: 'ล็อบบี้', en: 'lobby' }, fn: toMenu, end: 1 }] });
 }
-function tutQuit() { if (S && S.tut) { tutStop(); toMenu(); } }
+function tutQuit() { if (S && (S.tut || S.adaptive)) { tutStop(); toMenu(); } }
 // กด "เริ่มเกม" ครั้งแรก (ยังไม่เคยฝึกครบ) → ถามก่อนว่าจะฝึกซ้อมไหม · เลือก "ไม่ต้องถามอีก" ได้
 const ASK_KEY = 'typegame.askPractice';
 function startGame() {
@@ -2875,7 +3362,7 @@ const TOUR = [  // สั้นไว้ 5 ขั้น: คนลองเล�
 ];
 let tourI = 0, tourSnap = null;
 function startTour() {
-  if (phase !== 'fight' || !S || !S.running || S.tour || S.tut || R.pvp) return;
+  if (phase !== 'fight' || !S || !S.running || S.tour || S.tut || S.adaptive || R.pvp) return;
   if (PAUSED) setPause(false);
   S.tour = true; tourI = 0;
   tourSnap = { def: S.def, combo: S.combo, ult: S.ult, charge: S.enemy.charge, charging: E.classList.contains('charging') };
@@ -2946,7 +3433,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'Escape') endTour();
 }, true);
 
-/* ================= ท้าดวลบอส (เลือกสู้บอสทั้ง 5 ตัวได้ทันที) ================= */
+/* ================= ท้าดวลบอส (5 บอสหลัก + แบนเนอร์ท้าดวลบอสสุดท้าย) ================= */
 const BOSS_PICK_W = {
   queen:   { th: 'ราชินี', en: 'queen' },
   mirror:  { th: 'กระจก', en: 'mirror' },
@@ -2963,13 +3450,18 @@ function showBossSelect() {
     return { icon: b.icon, art: `art/portraits/${id}.png`, name: b.name, desc: `${el} · ${trait(b)}`, word: BOSS_PICK_W[id], fn: () => startBossChallenge(id), end: 1 };
   });
   opts.push({ icon: '🏠', name: 'กลับ Lobby', desc: 'กลับหน้าแรก', word: { th: 'ออก', en: 'back' }, fn: toMenu, end: 1 });
-  showChoice({ title: '👑 ท้าดวลบอส', sub: 'เลือกบอสที่อยากสู้ได้เลย (ชนะรับ +15 💎) — พิมพ์คำใต้การ์ดเพื่อเลือก', lobbyMenu: true, opts });
+  showChoice({ title: '👑 ท้าดวลบอส', sub: 'เลือกบอสที่อยากสู้ได้เลย (ชนะรับ +15 💎 · บอสสุดท้าย +30 💎) — พิมพ์คำใต้การ์ดเพื่อเลือก', lobbyMenu: true, opts });
+  $('#chTop').innerHTML = `<button type="button" class="fb-banner" id="finalBossBtn">` +
+    `<img src="${OVERLORD_PORT}" alt="${esc(FINAL_BOSS.name)}">` +
+    `<div class="fb-info"><div class="fb-tag">FINAL BOSS · +30 💎</div><div class="fb-nm">👑 ${esc(FINAL_BOSS.name)}</div><div class="fb-ds">${esc(trait(FINAL_BOSS))}</div></div>` +
+    `<span class="fb-cta">⚔ ท้าดวลเลย</span></button>`;
+  $('#finalBossBtn').onclick = () => startBossChallenge('overlord');
   $('#chCards').style.display = 'grid';
   $('#chCards').style.gridTemplateColumns = 'repeat(auto-fit,minmax(220px,1fr))';
 }
 function startBossChallenge(id) {
   $('#chCards').style.display = ''; $('#chCards').style.gridTemplateColumns = '';
-  const b = ENEMIES.find(e => e.id === id) || ENEMIES.find(e => e.boss);
+  const b = findEnemy(id) || ENEMIES.find(e => e.boss);
   R = newRun(); R.bossMode = true; R.bossId = b.id; R.at = { t: 'boss', foe: b.id, layer: MAP_LAYERS - 1 }; R.trail = [R.at];
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   ST = null; hideCineUI();
@@ -2988,7 +3480,10 @@ $('#continueBtn').onclick = continueRun;
 $('#startBtn').onclick = startGame;
 $('#bossBtn').onclick = showBossSelect;
 $('#againBtn').onclick = again;
+$('#adaptBtn').onclick = () => startAdaptiveTraining();
 $('#menuBtn').onclick = toMenu;
+$('#helpStoryBtn').onclick = showStoryTheater;
+$('#helpAdaptBtn').onclick = () => startAdaptiveTraining();
 $('#story').onclick = () => {
   if (phase !== 'story') return;
   const L = ST && ST.lines[ST.i];
@@ -3006,7 +3501,7 @@ syncCfgUI(); renderMetaBar(); focusKB();
 
 R = newRun(); FOE = ENEMIES[0];
 FIG.E.id = FOE.sprite;
-$('#startPath').innerHTML = '<div class="legend" style="margin:0">🔨 👻 👹 ศัตรู · 💀 ศัตรูเก่ง · ❓ เหตุการณ์ · 🔥 จุดพัก · 🐱 ร้าน · 👸 🪞 👁️ 🤡 👯 บอส — เลือกเส้นทางเองทุกชั้น</div>';
+$('#startPath').innerHTML = '<div class="legend" style="margin:0">🔨 👻 👹 ศัตรู · 💀 ศัตรูเก่ง · ❓ เหตุการณ์ · 🔥 จุดพัก · 🐱 ร้าน · 👸 🪞 👁️ 🤡 👯 บอส · 👑 บอสสุดท้าย — เลือกเส้นทางเองทุกชั้น</div>';
 S = freshState(); [0, 1, 2].forEach(newSlotWord); renderWords();
 updatePauseBtn();
 requestAnimationFrame(loop);

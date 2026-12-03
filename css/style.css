@@ -371,7 +371,7 @@ h3{margin:14px 0 8px;font-size:16px;color:var(--violet2)}
 #story .reply .upc .w{font-size:22px;display:block;padding:2px 8px;margin:0}
 #story .hint{font-size:12px;color:var(--muted);text-align:right;margin-top:4px}
 #story .hint kbd{font-size:11px}
-body.cine #console,body.cine #words,body.cine #buf,body.cine #bottom,body.cine #legend,body.cine #combo{visibility:hidden}
+body.cine #hud,body.cine #console,body.cine #words,body.cine #buf,body.cine #bottom,body.cine #legend,body.cine #combo{visibility:hidden}
 body.cine #story{cursor:default}
 #arena.cine::before{content:'';position:absolute;left:0;right:0;top:0;height:9%;background:#000;z-index:11}
 /* ฉากเนื้อเรื่อง: พื้นที่ช่องคำที่ซ่อนอยู่ใต้ฉากให้ดำเหมือนแถบบน = letterbox สองข้างเท่ากัน ไม่ใช่ช่องว่างสีม่วง */
@@ -832,21 +832,21 @@ body.hud5 .center::after{right:0}
 body.hud5 .wave{position:relative;padding:6px 26px;font-family:var(--pxf);font-size:17px;font-weight:500;letter-spacing:1.5px;color:#fff;text-shadow:0 0 8px #38e8ffaa;
   background:linear-gradient(#1a1250f0,#0c0826f0);clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);
   box-shadow:inset 0 0 0 2px var(--cy)}
-body.hud5 #floorPips{display:flex;justify-content:center;gap:8px;margin-top:8px}
+body.hud5 #floorPips{display:flex;justify-content:center;gap:8px;margin-top:5px}
 body.hud5 #floorPips i{width:9px;height:9px;transform:rotate(45deg);border:2px solid #38e8ff88}
 body.hud5 #floorPips i.done{background:#38e8ff66;border-color:#38e8ff66}
 body.hud5 #floorPips i.on{background:var(--cy);border-color:var(--cy);box-shadow:0 0 8px var(--cy)}
-body.hud5 #combo{margin-top:8px;font-family:var(--pxf);font-weight:700;font-size:26px;letter-spacing:1px;color:#ff6be6;text-shadow:0 0 10px #ff3fd8,0 2px 0 #000}
-body.hud5 #combo small{font-family:Kanit,sans-serif;font-weight:400;font-size:12px;color:#f5d0fe;text-shadow:0 1px 0 #000;letter-spacing:0}
+body.hud5 #combo{margin-top:4px;font-family:var(--pxf);font-weight:700;font-size:24px;letter-spacing:1px;color:#ff6be6;text-shadow:0 0 10px #ff3fd8,0 2px 0 #000}
+body.hud5 #combo small{margin-top:1px;font-family:Kanit,sans-serif;font-weight:400;font-size:12px;color:#f5d0fe;text-shadow:0 1px 0 #000;letter-spacing:0}
 body.hud5 #mute,body.hud5 #bgmBtn,body.hud5 #tourBtn,body.hud5 #pauseBtn{border-radius:0;background:#0c0826d9;color:#c9f6ff;box-shadow:inset 0 0 0 1px #38e8ff88;
   clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
 body.hud5 #mute:hover,body.hud5 #bgmBtn:hover,body.hud5 #tourBtn:hover,body.hud5 #pauseBtn:hover{box-shadow:inset 0 0 0 2px var(--cy);background:#1a1250}
 /* ของในฉากหลบลงใต้ HUD ที่ลอยทับ */
 body.hud5 #legend{top:var(--hudH)}
-body.hud5 #mechBar{top:var(--hudH)}
+body.hud5 #mechBar{top:calc(var(--hudH) + 12px)}
 body.hud5 #coach{top:var(--hudH)}
 body.hud5 #defBox{top:calc(var(--hudH) + 14px)}
-body.hud5 #arena.hasMech #defBox{top:calc(var(--hudH) + 52px)}
+body.hud5 #arena.hasMech #defBox{top:calc(var(--hudH) + 56px)}
 body.hud5 #legend{border:0;border-radius:0;background:#0c0826cc;box-shadow:inset 0 0 0 1px #38e8ff55;color:#d9f7ff}
 
 /* ---- PARRY! แบนเนอร์แถบอันตราย ---- */
@@ -1370,3 +1370,87 @@ body.hud5 #tourTip .tb .nx{border-color:#f0abfc}
   .shopact .upc .pr{font-size:13px}
   .shophint{display:none}
 }
+
+/* ==================== Phase 4: Adaptive Training · Endless Modifiers · 4-Act Story · Final Boss ==================== */
+#cineCard{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);z-index:26;text-align:center;pointer-events:none;
+  min-width:min(460px,calc(100% - 32px));max-width:calc(100% - 32px);padding:16px 26px 18px;
+  background:linear-gradient(180deg,#0c0622f0,#180b38f2);border:2px solid var(--cc,#c084fc);
+  box-shadow:0 0 36px color-mix(in srgb,var(--cc,#c084fc) 55%,transparent),inset 0 0 0 1px #ffffff1a;
+  animation:cineCardIn .45s cubic-bezier(.2,.8,.2,1)}
+#cineCard[hidden]{display:none}
+#cineCard .cc-tag{font-family:var(--pxf);font-size:13px;font-weight:700;letter-spacing:2.5px;color:var(--cc,#c084fc);text-transform:uppercase;margin-bottom:4px}
+#cineCard .cc-title{font-size:clamp(24px,4vw,38px);font-weight:800;color:#fff;text-shadow:0 0 18px color-mix(in srgb,var(--cc,#c084fc) 75%,transparent),0 2px 0 #000;line-height:1.15}
+#cineCard .cc-sub{font-size:14px;color:#e2d4ff;margin-top:5px}
+@keyframes cineCardIn{from{opacity:0;transform:translate(-50%,-58%) scale(.95)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+body.hud5 #mechBar.adaptive{--mc:#22d3ee;left:auto;right:16px;transform:none;top:var(--hudH)}
+body.hud5 #mechBar.adaptive .tg::before{content:"DRILL"}
+body.hud5 #mechBar.endless{--mc:#c084fc}
+body.hud5 #mechBar.endless .tg::before{content:"RULE"}
+body.hud5 #mechBar.final{--mc:#fb7185}
+body.hud5 #mechBar.final .tg::before{content:"FINAL"}
+
+body.hud5 .slot.decree{border-left-color:#fbbf24;background:linear-gradient(180deg,#4c051955,#1e062e66);box-shadow:inset 0 2px 0 #fbbf24,0 0 18px #f43f5e44}
+body.hud5 .slot.decree .tier{color:#fde047;font-weight:700}
+body.hud5 .slot.decree .w{font-size:21px;line-height:32px;white-space:normal;text-shadow:0 0 10px #f43f5e88,0 2px 0 #000}
+body.hud5 .slot.decree .dmg{color:#fde047}
+
+.w .weak-ch{color:#fde047;text-shadow:0 0 8px #fbbf2499;box-shadow:inset 0 -2px 0 #fbbf24}
+
+body.hud5 #coach{max-width:min(430px,calc(100% - 28px))}
+#coach .ch-act{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none}
+#coach .ch-act button{white-space:nowrap}
+#coach .ch-btn{font:600 12px Kanit,sans-serif;padding:2px 9px;border:1px solid #22d3ee88;border-radius:4px;background:#083344cc;color:#a5f3fc;cursor:pointer}
+#coach .ch-btn:hover{background:#0e7490;color:#fff}
+
+.help-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}
+.chip-btn{font:600 13px Kanit,sans-serif;padding:7px 14px;border:1px solid #a855f788;border-radius:8px;background:#1a0e3bcc;color:#f3e8ff;cursor:pointer;transition:.15s}
+.chip-btn:hover{background:#3b1a7a;border-color:#e9d5ff;transform:translateY(-1px)}
+
+.ts-stats .ts-chip{font:600 12.5px Kanit,sans-serif;padding:5px 12px;border-radius:999px;border:1px solid #c084fc88;background:#24114add;color:#f3e8ff;cursor:pointer;transition:.15s;backdrop-filter:blur(6px)}
+.ts-stats .ts-chip:hover{background:#4c1d95;border-color:#f0abfc;color:#fff}
+
+.meta-weak{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 auto 12px;padding:7px 14px;max-width:680px;
+  background:#0c1b2acc;border:1px solid #22d3ee66;border-radius:8px;font-size:13px;color:#cffafe}
+.meta-weak b{color:#fde047;font-size:14px}
+.meta-weak button{font:600 12.5px Kanit,sans-serif;padding:4px 11px;border:1px solid #22d3eeaa;border-radius:6px;background:#0e7490;color:#fff;cursor:pointer}
+.meta-weak button:hover{background:#06b6d4}
+
+.fb-banner{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 10px;padding:8px 14px;text-align:left;cursor:pointer;
+  background:linear-gradient(90deg,#2a0518ee,#4c0519ee 55%,#1f0836ee);border:2px solid #fbbf24;color:#fff;
+  box-shadow:0 0 22px #f43f5e66,inset 0 0 0 1px #fde04744;transition:.15s}
+.fb-banner:hover{transform:translateY(-2px);box-shadow:0 0 30px #fbbf2488;border-color:#fef08a}
+.fb-banner img{width:50px;height:50px;border:2px solid #fbbf24;image-rendering:pixelated;flex:none;background:#140522}
+.fb-banner .fb-info{flex:1;min-width:0}
+.fb-banner .fb-tag{font-family:var(--pxf);font-size:11px;letter-spacing:1.5px;color:#fde047}
+.fb-banner .fb-nm{font-size:17px;font-weight:800;color:#fff;line-height:1.2}
+.fb-banner .fb-ds{font-size:12px;color:#fecdd3;line-height:1.25}
+.fb-banner .fb-cta{flex:none;font:700 13px Kanit,sans-serif;padding:6px 12px;background:#fbbf24;color:#1a0514;white-space:nowrap}
+body.hud5 #chScr:has(.fb-banner) .card{padding:16px 22px 14px}
+body.hud5 #chScr:has(.fb-banner) .sub{margin-bottom:8px}
+body.hud5 #chScr:has(.fb-banner) .upc{padding:10px 10px 9px}
+body.hud5 #chScr:has(.fb-banner) .upc .ic.ic-art{width:56px;height:56px;margin-bottom:5px}
+body.hud5 #chScr:has(.fb-banner) .upc .ds{min-height:28px;margin:2px 0 7px}
+
+@media (max-width:700px){
+  #cineCard{top:34%;padding:12px 16px}
+  #cineCard .cc-sub{font-size:12px}
+  body.hud5 #mechBar{top:var(--hudH)}
+  body.hud5 #mechBar.adaptive{left:50%;right:auto;transform:translateX(-50%);top:calc(var(--hudH) + 86px)}
+  body.hud5 #coach{max-width:none}
+  body.hud5 .slot.decree .w{font-size:16px;line-height:22px}
+  .fb-banner{padding:8px 10px;gap:10px}
+  .fb-banner img{width:42px;height:42px}
+  .fb-banner .fb-nm{font-size:15px}
+  .fb-banner .fb-ds{font-size:11px}
+  .fb-banner .fb-cta{padding:4px 8px;font-size:11.5px}
+  .ts-stats .ts-chip{padding:3px 9px;font-size:11.5px}
+}
+@media (min-width:701px) and (max-height:520px){
+  #cineCard{top:30%;padding:8px 14px}
+  #cineCard .cc-title{font-size:22px}
+  body.hud5 #mechBar{top:var(--hudH)}
+  body.hud5 .slot.decree .w{font-size:15px;line-height:20px}
+  .ts-stats .ts-chip{padding:2px 8px;font-size:11.5px}
+}
+

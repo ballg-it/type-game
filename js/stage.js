@@ -157,13 +157,15 @@ function drawAirinArt(A, x2) {
    boss is enraged. Missing file = pixel sprite as before. */
 const ENEMY_FIT = {
   bandit: { h: 128, cx: .53 }, ghost: { h: 132, cx: .56, float: 1 }, oni: { h: 140, cx: .53 }, queen: { h: 154, cx: .54 },
-  mirror: { h: 152, cx: .50 }, phantom: { h: 144, cx: .48, float: 1 }, jester: { h: 146, cx: .52 }, twins: { h: 138, cx: .52 }
+  mirror: { h: 152, cx: .50 }, phantom: { h: 144, cx: .48, float: 1 }, jester: { h: 146, cx: .52 }, twins: { h: 138, cx: .52 },
+  overlord: { h: 160, cx: .52, float: 1 }
 };
 const ENEMY_ART = {};
 for (const id in ENEMY_FIT) {
   const im = new Image(); im.onload = () => { lastStageF = -1; };
   im.src = 'art/enemies/' + id + '.png'; ENEMY_ART[id] = im;
 }
+const OVERLORD_PORT = 'art/portraits/overlord.png';
 const enemyArt = O => { const im = ENEMY_ART[O.id]; return im && im.naturalWidth ? im : null; };
 let tintCv = null;
 function drawEnemyArt(O, x2, enraged) {
@@ -197,7 +199,7 @@ function drawEnemyArt(O, x2, enraged) {
   if (rot) sctx.rotate(rot);   // KO: fall backwards around the feet (to the right)
   sctx.globalAlpha = alpha;
   if (glow) { sctx.shadowColor = glow; sctx.shadowBlur = 10 + 4 * Math.sin(gclock * 8); }
-  sctx.imageSmoothingEnabled = Math.abs(h - F.h) > .5;
+  sctx.imageSmoothingEnabled = O.id !== 'overlord' && Math.abs(h - F.h) > .5;
   const hh = h * sy;
   sctx.drawImage(src, Math.round(-w * F.cx), Math.round(dy - hh + 1), Math.round(w), Math.round(hh));
   sctx.restore();
@@ -226,7 +228,8 @@ const FX_ENEMY = {
   mirror:  { pal: ['#0f172a', '#1e3a5f', '#0284c7', '#38bdf8', '#bae6fd', '#f0f9ff', '#ffffff'], sp: ['#f0f9ff', '#bae6fd', '#7dd3fc', '#0284c7'], move: 'shards' },
   phantom: { pal: ['#042f2e', '#115e59', '#0d9488', '#14b8a6', '#5eead4', '#ccfbf1', '#ffffff'], sp: ['#ccfbf1', '#5eead4', '#2dd4bf', '#0f766e'], big: 1 },
   jester:  { pal: ['#2e1065', '#5b21b6', '#7c3aed', '#f59e0b', '#fcd34d', '#fef3c7', '#ffffff'], sp: ['#fef3c7', '#fcd34d', '#f472b6', '#7c3aed'], move: 'keys' },
-  twins:   { pal: ['#431407', '#9a3412', '#ea580c', '#fb923c', '#fde047', '#fef9c3', '#ffffff'], sp: ['#fef08a', '#fb923c', '#38bdf8', '#dc2626'], move: 'twin' }
+  twins:   { pal: ['#431407', '#9a3412', '#ea580c', '#fb923c', '#fde047', '#fef9c3', '#ffffff'], sp: ['#fef08a', '#fb923c', '#38bdf8', '#dc2626'], move: 'twin' },
+  overlord:{ pal: ['#2a0518', '#6b0f36', '#be123c', '#f43f5e', '#fbbf24', '#fef08a', '#ffffff'], sp: ['#fef08a', '#fbbf24', '#f43f5e', '#a855f7'], move: 'orbs', big: 1 }
 };
 // Thrown projectiles (ghost cards, queen orbs, mirror shards, jester keycaps), drawn on the stage in 3 px cells to
 // match the pixelfx layer. Launched at the throw frame, they land on Airin at the hit frame (~HIT_DELAY).
@@ -404,7 +407,7 @@ for (const [k, src] of [['street', 'art/bg-street.jpg'], ['boss', 'art/bg-boss.j
   STAGE_BG[k] = im;
 }
 function stageBgImg() {
-  const key = (FOE && FOE.boss) ? 'boss' : 'street';
+  const key = (typeof ST !== 'undefined' && ST && ST.bg) || ((FOE && FOE.boss) ? 'boss' : 'street');
   const im = STAGE_BG[key];
   return im && im.naturalWidth ? { im, boss: key === 'boss' } : null;
 }
@@ -472,6 +475,56 @@ function drawStageBackdrop(bg, A) {
     sctx.fillRect(0, 0, 640, 360);
   }
 
+  // Story / Final Boss atmospheric mood overlays (night rain, vortex, ominous, clash, dawn, eclipse)
+  const mood = (typeof ST !== 'undefined' && ST && ST.mood) || (FOE && FOE.id === 'overlord' ? 'eclipse' : null);
+  if (mood === 'night') {
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.fillStyle = 'rgba(6,8,30,0.34)'; sctx.fillRect(0, 0, 640, 360);
+    sctx.fillStyle = 'rgba(125,211,252,0.28)';
+    for (let i = 0; i < 32; i++) {
+      const rx = ((i * 59 + Math.floor(gclock * 95)) % 680) - 20;
+      const ry = ((i * 43 + Math.floor(gclock * 290)) % 360);
+      sctx.fillRect(rx, ry, 1, 9); sctx.fillRect(rx - 1, ry + 5, 1, 6);
+    }
+    sctx.globalCompositeOperation = 'lighter';
+  } else if (mood === 'ominous') {
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.fillStyle = `rgba(45,6,34,${(0.24 + pulse * 0.1).toFixed(3)})`; sctx.fillRect(0, 0, 640, 360);
+    sctx.globalCompositeOperation = 'lighter';
+  } else if (mood === 'vortex') {
+    const vx = 430, vy = 225;
+    for (let r = 0; r < 4; r++) {
+      const rad = 28 + ((gclock * 55 + r * 36) % 140);
+      sctx.strokeStyle = r % 2 ? `rgba(232,121,249,${(1 - rad / 170) * 0.5})` : `rgba(251,191,36,${(1 - rad / 170) * 0.4})`;
+      sctx.lineWidth = 2; sctx.beginPath(); sctx.arc(vx, vy, rad, 0, Math.PI * 2); sctx.stroke();
+    }
+  } else if (mood === 'clash') {
+    sctx.fillStyle = 'rgba(192,132,252,0.18)';
+    for (let i = 0; i < 14; i++) {
+      const ly = Math.round(y0 + 18 + (i * 23) % (340 - y0));
+      const lx = ((Math.floor(gclock * 460) + i * 113) % 760) - 120;
+      sctx.fillRect(lx, ly, 70 + (i % 3) * 35, 2);
+    }
+  } else if (mood === 'dawn') {
+    const dg = sctx.createLinearGradient(0, y0, 0, 360);
+    dg.addColorStop(0, 'rgba(251,146,60,0.28)');
+    dg.addColorStop(0.5, 'rgba(253,224,71,0.22)');
+    dg.addColorStop(1, 'rgba(244,114,182,0.14)');
+    sctx.fillStyle = dg; sctx.fillRect(0, 0, 640, 360);
+  } else if (mood === 'eclipse') {
+    const ex = 320, ey = Math.max(y0 + 78, 170);
+    const halo = sctx.createRadialGradient(ex, ey, 36, ex, ey, 118);
+    halo.addColorStop(0, `rgba(244,63,94,${(0.32 + pulse * 0.14).toFixed(3)})`);
+    halo.addColorStop(0.55, `rgba(251,191,36,${(0.18 + pulse * 0.08).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = halo; sctx.fillRect(ex - 120, ey - 120, 240, 240);
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.fillStyle = '#090314'; sctx.beginPath(); sctx.arc(ex, ey, 36, 0, Math.PI * 2); sctx.fill();
+    sctx.strokeStyle = enraged ? '#fbbf24' : '#f43f5e'; sctx.lineWidth = 3;
+    sctx.beginPath(); sctx.arc(ex, ey, 38, 0, Math.PI * 2); sctx.stroke();
+    sctx.globalCompositeOperation = 'lighter';
+  }
+
   // Airin ultimate charge focus tint
   if (A.st === 'ult') {
     sctx.globalCompositeOperation = 'source-over';
@@ -480,13 +533,15 @@ function drawStageBackdrop(bg, A) {
     sctx.globalCompositeOperation = 'lighter';
   }
 
-  // Floating ambient particles (element-aware / enraged-reactive)
-  const pCols = enraged ? ['#f43f5e', '#e879f9', '#fde047']
+  // Floating ambient particles (element-aware / enraged-reactive / dawn-golden)
+  const pCols = mood === 'dawn' ? ['#fef08a', '#fbbf24', '#fb923c']
+    : mood === 'eclipse' ? ['#fbbf24', '#f43f5e', '#c084fc']
+    : enraged ? ['#f43f5e', '#e879f9', '#fde047']
     : bg.boss ? ['#e879f9', '#f472b6', '#fbbf24']
     : elem === 'fire' ? ['#fb923c', '#f43f5e', '#fde047']
     : elem === 'water' ? ['#67e8f9', '#38bdf8', '#e0f2fe']
     : ['#c084fc', '#f472b6', '#67e8f9'];
-  const count = bg.boss || enraged ? 22 : 16;
+  const count = bg.boss || enraged || mood === 'dawn' ? 22 : 16;
   for (let i = 0; i < count; i++) {
     const seed = i * 97.31;
     const life = (gclock * (0.12 + (i % 4) * 0.04) * (enraged ? 1.7 : 1) + (seed % 1)) % 1;
@@ -513,49 +568,67 @@ function drawStage() {
   lastStageF = fr; cvIdx = 0;
   const gt = Math.floor(gclock * FPS) / FPS, A = FIG.P, O = FIG.E;
   if (CHARS.twins) CHARS.twins.alive = S && S.twins ? S.twins.map(t => t.hp > 0 ? 1 : 0) : [1, 1];
+  const hideP = !!(typeof ST !== 'undefined' && ST && ST.hideP);
+  const hideE = !!(typeof ST !== 'undefined' && ST && ST.hideE);
   const art = airinArtOn && A.id === 'airin';   // painted keyframes replace Airin's pixel sprite
   const eart = !!enemyArt(O);   // painted enemy still replaces its pixel sprite
   const bg = stageBgImg();
   sctx.imageSmoothingEnabled = false;
   if (bg) drawStageBackdrop(bg, A);
   else { sctx.setTransform(2, 0, 0, 2, 0, 0); sctx.drawImage(BG, 0, 0); }
-  const RA = art ? null : renderFig(A), RO = eart ? null : renderFig(O);
+  const RA = (art || hideP) ? null : renderFig(A), RO = (eart || hideE) ? null : renderFig(O);
   if (RO && S && S.enraged && O.st !== 'charge' && O.st !== 'ko') { const g = Math.floor(gclock * FPS) % 2 ? '#e879f9' : '#a855f7'; RO.px.outline(g); RO.px.outline(g + '66'); }
-  const xA = art ? A.x - knock(A) : A.x + RA.pose.travel * 50 - knock(A), xO = eart ? O.x + knock(O) : O.x - RO.pose.travel * 50 + knock(O);
+  const xA = (art || !RA) ? A.x - knock(A) : A.x + RA.pose.travel * 50 - knock(A), xO = (eart || !RO) ? O.x + knock(O) : O.x - RO.pose.travel * 50 + knock(O);
   // เงาใต้เท้าสำหรับสไปรต์โค้ด (ตัวละครภาพวาดมี drawGroundShadow ตามตำแหน่งเท้าจริงแล้ว)
   if (bg) {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     const footY = GROUND * 2;
-    if (!art) drawGroundShadow(xA * 2, footY + 1, 34, 0, 'rgba(168,85,247,0.16)');
-    if (!eart) drawGroundShadow(xO * 2, footY + 1, 38, 0, S && S.enraged ? 'rgba(244,63,94,0.22)' : 'rgba(232,121,249,0.14)');
+    if (!art && !hideP) drawGroundShadow(xA * 2, footY + 1, 34, 0, 'rgba(168,85,247,0.16)');
+    if (!eart && !hideE) drawGroundShadow(xO * 2, footY + 1, 38, 0, S && S.enraged ? 'rgba(244,63,94,0.22)' : 'rgba(232,121,249,0.14)');
   }
   sctx.setTransform(2, 0, 0, 2, 0, 0);
-  if (!bg) for (const [x, useArt] of [[xA, art], [xO, eart]]) if (!useArt) { sctx.fillStyle = '#140b30'; sctx.fillRect(Math.round(x) - 12, GROUND - 1, 26, 1); sctx.fillRect(Math.round(x) - 8, GROUND, 18, 1); }
+  if (!bg) for (const [x, useArt, hid] of [[xA, art, hideP], [xO, eart, hideE]]) if (!useArt && !hid) { sctx.fillStyle = '#140b30'; sctx.fillRect(Math.round(x) - 12, GROUND - 1, 26, 1); sctx.fillRect(Math.round(x) - 8, GROUND, 18, 1); }
   // ฝุ่นตอนพุ่ง
   const dust = (x, f, dir) => {
     if (f.st !== 'attack' || f.t < .13 || f.t > .45) return;
     const k = (f.t - .13) / .32;
     for (let i = 0; i < 4; i++) pset(x - dir * (6 + i * 4 + k * 8), GROUND - 1 - Math.round(k * 3 + (i % 2)), k > .6 ? '#6d4bd6' : '#a78bfa');
   };
-  dust(xA, A, 1); dust(xO, O, -1);
+  if (!hideP) dust(xA, A, 1);
+  if (!hideE) dust(xO, O, -1);
   // คีย์บอทลอยตามไอริน (แคชภาพครั้งเดียว)
-  const roboTravel = RA ? RA.pose.travel * 10 : (A.st === 'attack' ? Math.sin(Math.min(1, A.t / .55) * Math.PI) * 6 : 0);
-  sctx.drawImage(getRoboCv(), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + roboTravel), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
+  if (!hideP) {
+    const roboTravel = RA ? RA.pose.travel * 10 : (A.st === 'attack' ? Math.sin(Math.min(1, A.t / .55) * Math.PI) * 6 : 0);
+    sctx.drawImage(getRoboCv(), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + roboTravel), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
+  }
   // ออร่าท่าไม้ตาย
-  if (!art && A.st === 'ult') for (let i = 0; i < 22; i++) {
+  if (!art && !hideP && A.st === 'ult') for (let i = 0; i < 22; i++) {
     const ph = (gclock * .8 + i * .37) % 1;
     pset(A.x - 18 + ((i * 37) % 36), GROUND - 4 - ph * 70, i % 2 ? '#e879f9' : '#c084fc');
   }
   // ตัวละครที่ความละเอียดเต็ม (640×360)
   sctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (eart) drawEnemyArt(O, xO * 2, S && S.enraged && O.st !== 'charge');
-  else blitSprite(RO.px, xO * 2, true, O.st === 'ko' ? O.t : 0);
-  if (art) drawAirinArt(A, xA * 2); else blitSprite(RA.px, xA * 2, false, A.st === 'ko' ? A.t : 0);
-  if (ST && ST.fx === 'glyphs') risingGlyphs(xO * 2, ST.fxT);
-  if (!eart && O.id === 'queen' && O.st !== 'ko' && !(ST && ST.end)) drawGlyphs(sctx, xO * 2, GROUND * 2 - 89, gt, 62, 10);
-  if (!art && A.st === 'attack' && A.t >= .18 && A.t < .45) slashArc(xA * 2 + 26, GROUND * 2 - 86, 46, -75, 70, 9, (A.t - .18) / .27, ARC.airin);
-  if (!window.PFX && O.st === 'attack' && O.t >= .18 && O.t < .45) slashArc(xO * 2 - 24, GROUND * 2 - 92, 58, -110, 55, 11, (O.t - .18) / .27, ARC[O.id] || ARC.oni, true);
-  if (!art && A.st === 'ult' && A.t > .3) for (let i = 0; i < 3; i++) {
+  if (!hideE) {
+    if (eart) drawEnemyArt(O, xO * 2, S && S.enraged && O.st !== 'charge');
+    else if (RO) blitSprite(RO.px, xO * 2, true, O.st === 'ko' ? O.t : 0);
+    if (O.id === 'overlord' && O.st !== 'ko') {
+      for (let i = 0; i < 6; i++) {
+        const ang = gclock * 2.2 + i * Math.PI / 3;
+        const ox = Math.round(xO * 2 + Math.cos(ang) * 56), oy = Math.round(GROUND * 2 - 90 + Math.sin(ang) * 24);
+        sctx.fillStyle = i % 2 ? '#fbbf24' : '#f43f5e';
+        sctx.fillRect(ox - 2, oy - 2, 4, 4);
+      }
+    }
+  }
+  if (!hideP) {
+    if (art) drawAirinArt(A, xA * 2); else if (RA) blitSprite(RA.px, xA * 2, false, A.st === 'ko' ? A.t : 0);
+  }
+  if (typeof ST !== 'undefined' && ST && ST.fx === 'glyphs' && typeof risingGlyphs === 'function') risingGlyphs(xO * 2, ST.fxT);
+  if (typeof ST !== 'undefined' && ST && ST.fx === 'vortex' && typeof vortexGlyphs === 'function') vortexGlyphs(xO * 2, ST.fxT);
+  if (!eart && !hideE && O.id === 'queen' && O.st !== 'ko' && !(ST && ST.end)) drawGlyphs(sctx, xO * 2, GROUND * 2 - 89, gt, 62, 10);
+  if (!art && !hideP && A.st === 'attack' && A.t >= .18 && A.t < .45) slashArc(xA * 2 + 26, GROUND * 2 - 86, 46, -75, 70, 9, (A.t - .18) / .27, ARC.airin);
+  if (!window.PFX && !hideE && O.st === 'attack' && O.t >= .18 && O.t < .45) slashArc(xO * 2 - 24, GROUND * 2 - 92, 58, -110, 55, 11, (O.t - .18) / .27, ARC[O.id] || ARC.oni, true);
+  if (!art && !hideP && A.st === 'ult' && A.t > .3) for (let i = 0; i < 3; i++) {
     const y = GROUND * 2 - 20 - ((gclock * 140 + i * 47) % 160);
     for (let k = 0; k < 10; k++) pset(xA * 2 - 30 + i * 30 + Math.sin(y * .1 + i) * 3, y + k, k < 3 ? '#ffffff' : '#e879f9');
   }

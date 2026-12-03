@@ -9,7 +9,7 @@ const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../words.js'), 'utf8')
   .replace(/^const (\w+)/gm, 'var $1'), ctx);
-const { KB_TH, KB_EN, WORD_BANK, BOSS_WORDS, WORDS, ULT, DEF, WORD_HIST } = ctx;
+const { KB_TH, KB_EN, WORD_BANK, BOSS_WORDS, OVERLORD_DECREES, WORDS, ULT, DEF, WORD_HIST } = ctx;
 
 const errs = [];
 const rowOf = (kb, ch) => { for (const sh of ['u', 's']) for (let r = 0; r < 4; r++) if (kb[sh][r].includes(ch)) return { r, sh }; return null; };
@@ -59,6 +59,7 @@ for (const lang of ['th', 'en']) {
   for (const cat in WORD_BANK[lang]) checkTiers(lang, WORD_BANK[lang][cat], `${lang}.${cat}`, cat);
   for (const b in BOSS_WORDS) checkTiers(lang, BOSS_WORDS[b][lang], `boss.${b}.${lang}`);
   ULT[lang].forEach(t => typeable(lang, t, 'ULT.' + lang));
+  OVERLORD_DECREES[lang].forEach(t => typeable(lang, t, 'OVERLORD_DECREES.' + lang));
   DEF[lang].forEach(t => typeable(lang, t, 'DEF.' + lang));
 }
 // บอสกระจกไทย: ทุกคำต้องเปลี่ยนรูปเมื่อกลับด้านทีละพยางค์

@@ -212,10 +212,37 @@ const BOSS_WORDS = {
     en: { s: ['twin','dual','pair','fire','wave','burn','flow','sync','two','echo','dash','join','steam','lava','ash','tide','heat','cool','spark','drip','link','team','both','bond','duet'],
           m: ['double','tandem','binary','flames','stream','united','mirror','rhythm','ignite','ripple','strike','partner','balance','yin yang','siblings','boiling','scorch','splash','torrent','inferno','monsoon','geyser','teamwork','in step','matched'],
           l: ['firestorm','waterwall','twinstrike','harmony','dualblade','tidalwave','backtoback','synchronize','fire and ice','steam engine','perfect balance','double trouble','side by side','hand in hand','lava meets sea','twin flames'] }
+  },
+  // บอสสุดท้าย: จักรพรรดิไร้เสียง — ผสมวรรณยุกต์ + Shift + ประโยคต่อเนื่อง (พิมพ์ผิดแล้วบอสฟื้นเลือด)
+  overlord: {
+    th: { s: ['เงียบ','ราชัน','ศาสตรา','อัสนี','มืดมิด','พิพากษา','ผนึกไว้','คทาคำ','เกราะดำ','อำนาจ','คำสาป','ข่มขวัญ','ฟ้าทมิฬ','ผู้คุม','แสงดับ','ดาบดำ','ยอดหอ','เงาหอ','ชะตา','มงกุฎ','วังวน','นิ่งงัน','คำสั่ง','ทลาย'],
+          m: ['บัลลังก์ดำ','ประกาศิตเงา','คลื่นเงียบ','คำพิพากษา','เกราะอักษร','ดาบแม่นยำ','ผู้กลืนคำ','เสียงสูญหาย','ราชาเงามืด','สายฟ้าสีดำ','เปลวม่วงดำ','พายุไร้เสียง','ความแม่นยำ','ตั้งสติไว้','ทลายผนึกดำ','ปล่อยเสียง','หอคอยนีออน','แสงอรุณใหม่','นิรันดร์กาล','จังหวะนิ่ง','จักรพรรดิ','รัตติกาล','ตราประทับ','ผนึกสุดท้าย'],
+          l: ['ความเงียบงันจะกลืนกินทุกถ้อยคำบนโลกใบนี้','นิ้วที่นิ่งและแม่นยำเท่านั้นที่จะผ่านด่านนี้ไปได้','บัลลังก์แห่งอักษรไม่เคยสั่นคลอนต่อหน้าผู้แพ้','ทุกตัวอักษรที่ผิดพลาดจะกลายเป็นพลังให้ข้า','ปลดปล่อยเสียงวรรณยุกต์คืนสู่นครนีออนอีกครั้ง','พายุอักษรสีม่วงโหมกระหน่ำเหนือยอดหอคอย','ไม่มีใครหนีพ้นคำพิพากษาแห่งจักรพรรดิไร้เสียง','จงพิมพ์ทุกตัวให้แม่นยำโดยไม่หวั่นไหวแม้แต่น้อย','แสงนีออนจะส่องสว่างอีกครั้งเมื่อผนึกแตกสลาย','เสียงแป้นพิมพ์แห่งความหวังจะทำลายความเงียบ','สิบนิ้วประสานใจหนึ่งเดียวฝ่าคลื่นพลังสุดท้าย','ความแม่นยำต่อเนื่องคือดาบที่คมที่สุดของนักพิมพ์','เงามืดบนยอดหอคอยกำลังสั่นสะเทือนด้วยคำพูดของเจ้า','คำสาปแห่งความเงียบจะจบลงในคืนนี้ด้วยมือของเจ้า','จงตั้งสมาธิและพิมพ์ประกาศิตให้ครบทุกตัวอักษร','ชัยชนะสุดท้ายเป็นของผู้ที่ไม่ยอมแพ้แม้เหลือเลือดหยดเดียว'] },
+    en: { s: ['throne','silent','decree','crown','edict','reign','abyss','shroud','void','dread','oath','seal','wrath','judge','crest','omen','empire','doom','quiet','hush','mute','curse','fate','dawn'],
+          m: ['silent king','dark decree','final trial','iron crown','neon tower','void pulse','shadow seal','last throne','pure focus','true strike','steady hand','sharp mind','end silence','final edict','royal guard','cosmic void','typing duel','calm rhythm','zero errors','perfect run','neon sunrise','final boss','crimson aura','eternal hush'],
+          l: ['silence falls across the neon keyboard tower','every single mistake restores my dark power','only steady hands and pure focus can break this seal','type with precision and shatter the silent throne','the voices of the city wait for your final word','do not rush when accuracy is your sharpest blade','ten fingers united will end this eternal quiet','crimson lightning crackles around the highest spire','let every keystroke ring loud across the dark sky','no shadow can silence a fearless typist tonight','breathe deeply and finish the decree without error','one clean strike will shatter the royal barrier','the final trial tests your rhythm under pressure','dawn breaks over the neon skyline at last','precision conquers speed in the final battle','reclaim every lost voice with one flawless chain'] }
   }
 };
 
 const DEF = { th: ['กัน','ปัด','หลบ','รับ'], en: ['block','dodge','parry','guard'] };
+const OVERLORD_DECREES = {
+  th: [
+    'เสียงแห่งนครนีออนจะไม่มีวันดับสูญไปกับความเงียบงัน',
+    'จงพิมพ์ทุกถ้อยคำด้วยความแม่นยำเพื่อทลายบัลลังก์แห่งเงา',
+    'ไม้เอกไม้โทไม้ตรีไม้จัตวาจะกลับคืนสู่ท้องฟ้าของเมืองนี้',
+    'ทุกจังหวะบนแป้นพิมพ์คือประกายไฟที่ฉีกม่านความมืดให้แตกสลาย',
+    'นิ้วที่สงบนิ่งและใจที่ไม่หวั่นไหวจะโค่นจักรพรรดิไร้เสียงลงได้',
+    'แสงอรุณกำลังสาดส่องเหนือยอดหอคอยแป้นพิมพ์ในค่ำคืนสุดท้าย'
+  ],
+  en: [
+    'The voices of the neon city will never fade into silence',
+    'Type every single letter with calm focus to shatter the dark seal',
+    'Steady hands and flawless rhythm will break the silent throne',
+    'Every clean keystroke lights up the night above the highest tower',
+    'No shadow decree can stop a typist who never loses composure',
+    'Golden dawn rises across the skyline as the final curse falls'
+  ]
+};
 const ULT = {
   th: ['พายุสายฟ้าฟาดลงกลางสนามรบ','หมัดมังกรเพลิงพุ่งทะยานสู่ท้องฟ้า','ดาบแห่งแสงจันทร์ตัดผ่านความมืด',
        'เปลวเพลิงแห่งนักรบไม่มีวันดับ','สายลมพัดพาคมดาบสู่ศัตรู','หมัดเหล็กทุบภูผาให้แหลกลาญ','แสงดาวนำทางสู่ชัยชนะ',

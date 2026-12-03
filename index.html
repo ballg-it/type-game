@@ -57,7 +57,7 @@
     </div>
 
     <div id="coach" hidden>
-      <div class="ch"><span id="coachStep">ฝึกซ้อม 1/4</span><button id="skipTut">ออกจากการฝึก ✕</button></div>
+      <div class="ch"><span id="coachStep">ฝึกซ้อม 1/4</span><div class="ch-act"><button type="button" id="coachAdapt" class="ch-btn">🎯 ฝึกแป้นที่พลาด</button><button type="button" id="skipTut">ออกจากการฝึก ✕</button></div></div>
       <div class="ct" id="coachText"></div>
       <div class="cp" id="coachProg"></div>
     </div>
@@ -77,6 +77,7 @@
     </div>
 
     <div id="banner"><div class="bn"></div><div class="bt"></div></div>
+    <div id="cineCard" hidden><div class="cc-tag" id="ccTag"></div><div class="cc-title" id="ccTitle"></div><div class="cc-sub" id="ccSub"></div></div>
     <div id="story" hidden><div class="st-port" id="storyPort" hidden></div><div class="st-body"><div class="who"></div><div class="txt"></div><div class="reply"></div><div class="hint"></div></div></div>
     <div id="fx"></div>
     <div id="toast"></div>
@@ -144,13 +145,17 @@
         <div class="hi"><b>🌈 ธาตุ</b>🔥 ชนะ 🌪️ · 🌪️ ชนะ 💧 · 💧 ชนะ 🔥 — พิมพ์คำธาตุที่ศัตรูแพ้ทางได้ดาเมจ <b class="g">×1.5</b></div>
         <div class="hi"><b>☠️ คำหลอก</b>ช่องกรอบประสีแดงคือคำปลอม! ห้ามพิมพ์ (ตีช่องอื่นเพื่อล้างทิ้ง)</div>
         <div class="hi"><b>💨 Stamina</b>พิมพ์มั่วจะเหนื่อย ดาเมจเหลือครึ่งเดียว</div>
-        <div class="hi"><b>🗺 แผนที่ &amp; บอส</b>7 ชั้น 5 บอส (👸 วรรณยุกต์ · 🪞 กระจก · 👁️ ล่องหน · 🤡 สลับแป้น · 👯 แฝด)</div>
+        <div class="hi"><b>🗺 แผนที่ &amp; บอส</b>7 ชั้น 5 บอส + บอสสุดท้าย 👑 จักรพรรดิไร้เสียง (พิมพ์ผิดบอสฟื้นเลือด!)</div>
         <div class="hi"><b>🪙 เหรียญ &amp; 💎 ศาลเจ้า</b>ช้อปที่ร้านเหมียวมิ และนำเศษคริสตัลไปอัปเกรดถาวร</div>
         <div class="hi"><b>ก่ ภาษาไทย &amp; ⏸ หยุดเกม</b>วรรณยุกต์สลับลำดับได้ · กด <kbd>Esc</kbd> เพื่อเล่นต่อ เล่นใหม่ หรือกลับ Lobby</div>
-        <div class="hi"><b>🎮 โหมดอื่น</b>ฝึกซ้อม (ไม่มีใครตาย) · ไม่จบ ♾ (ด่านยากขึ้นเรื่อยๆ) · ท้าบอส · ดวลออนไลน์กับเพื่อนด้วยรหัสห้อง 3 คำ</div>
+        <div class="hi"><b>🎮 โหมดอื่น</b>ฝึกซ้อม + 🎯 ฝึกแป้นที่พลาด · ไม่จบ ♾ (มีกฎพิเศษทุก 5 ด่าน) · ท้าบอส · ดวล PvP</div>
         <div class="hi"><b>💾 เซฟอัตโนมัติ</b>ปิดเกมกลางรันได้ — กลับมาพิมพ์ <b class="g">ต่อ</b> ที่ Lobby · ล้างข้อมูลทั้งหมดได้ที่ศาลเจ้า</div>
       </div>
       <div class="path" id="startPath"></div>
+      <div class="help-acts">
+        <button type="button" class="chip-btn" id="helpStoryBtn">📖 โรงฉายเนื้อเรื่อง 4 องก์</button>
+        <button type="button" class="chip-btn" id="helpAdaptBtn">🎯 ฝึกแป้นที่พลาด</button>
+      </div>
     </div>
   </div>
 
@@ -235,6 +240,7 @@
       <div class="topmiss" id="resTop"></div>
       <div class="row2">
         <button class="go" id="againBtn">🔄 เล่นใหม่ <kbd>Enter</kbd></button>
+        <button class="go alt" id="adaptBtn">🎯 ฝึกแป้นที่พลาด</button>
         <button class="go alt" id="metaBtn2">🏯 ศาลเจ้า</button>
         <button class="go alt" id="menuBtn">🏠 กลับ Lobby</button>
       </div>
@@ -247,6 +253,7 @@
       <div class="title" style="font-size:40px">🏯 ศาลเจ้าแป้นพิมพ์</div>
       <div class="sub" id="metaSub"></div>
       <div class="coins" id="metaShards" style="text-align:center;color:#67e8f9;margin-bottom:10px"></div>
+      <div class="meta-weak" id="metaWeak" hidden></div>
       <div class="metas" id="metaCards"></div>
       <div class="shopact" id="metaAct"></div>
       <div class="sub" style="text-align:center;margin:14px 0 0">พิมพ์คำในกรอบดำเพื่อถวายเศษคริสตัล 💎 (หรือคลิก) · อัปเกรดติดตัวทุกรัน</div>
