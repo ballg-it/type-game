@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Type Game — ต้นแบบไฟต์</title>
+<title>Type Game — เกมฝึกพิมพ์ต่อสู้</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -1643,12 +1643,18 @@ const UPGRADES = [
   { id: 'combo',   icon: '🔗', name: 'โซ่คอมโบ',     desc: 'คอมโบคูณได้สูงสุด ×4 (เดิม ×3)', once: true, apply: m => m.comboCap = 30 }
 ];
 const LETTERS = { th: ['น','ร','ก','ม','ย','ต','บ','ด','ส','ว','อ','ง'], en: ['e','a','r','t','o','n','i','s','l'] };
-function letterUpgrade() {
+function letterUpgrade(fixedCh) {
   const lang = pickLang();
   const pool = LETTERS[lang].filter(c => !R.mod.letters[c]);
-  const ch = pick(pool.length ? pool : LETTERS[lang]);
-  return { id: 'letter', icon: '🔠', name: `อักษรเพลิง "${ch}"`, desc: `คำที่มีตัว "${ch}" ดาเมจ ×1.5`,
+  const ch = fixedCh || pick(pool.length ? pool : LETTERS[lang]);
+  return { id: 'letter', ch, icon: '🔠', name: `อักษรเพลิง "${ch}"`, desc: `คำที่มีตัว "${ch}" ดาเมจ ×1.5`,
     apply: m => m.letters[ch] = (m.letters[ch] || 1) * 1.5 };
+}
+function upgradeFromSnap(s) {
+  if (!s) return null;
+  if (s.id === 'potion') return POTION;
+  if (s.id === 'letter') return letterUpgrade(s.ch);
+  return UPGRADES.find(u => u.id === s.id) || null;
 }
 /* ---------- ร้านเหมียวมิ ---------- */
 const SHOP_WORDS = { th: ['ปลา','แมว','หมี','ไก่','ช้าง','เต่า','กบ'], en: ['fish','cat','bear','duck','owl','hawk','lynx'] };
@@ -1894,7 +1900,7 @@ function showEnding() {
   phase = 'story';
   document.body.classList.add('cine'); arena.classList.add('cine');
   ST = { lines: endingScript(), i: -1, buf: '', ending: null, end: true };
-  $('#story').hidden = false; kb.value = ''; kb.focus();
+  $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
   updatePauseBtn();
   nextLine();
 }
@@ -1958,12 +1964,12 @@ function showStory(nd) {
   phase = 'story';
   FOE = makeFoe(nd); S = freshState(); [0, 1, 2].forEach(newSlotWord); renderWords();
   FIG.E.id = FOE.sprite; FIG.E.x = 360; play(FIG.P, 'idle'); play(FIG.E, 'idle');
-  $('#eName').textContent = FOE.name; $('#eTag').textContent = 'BOSS';
+  $('#eName').textContent = FOE.name; setText($('#eTag'), 'BOSS');
   $('#wave').textContent = `ชั้น ${nd.layer + 1} / ${MAP_LAYERS}`;
   document.body.classList.add('cine'); arena.classList.add('cine');
   ST = { nd, lines: storyScript(), i: -1, buf: '', bonus: null };
   saveRunSnapshot('bossStory');
-  $('#story').hidden = false; kb.value = ''; kb.focus();
+  $('#story').hidden = false; kb.value = ''; blurKB(); focusKB();
   updatePauseBtn();
   nextLine();
 }
@@ -2085,7 +2091,7 @@ const EVENTS = [
     { icon: '🪙', name: 'เปิดหีบ', desc: 'ได้เหรียญ 20–40', word: { th: 'เปิด', en: 'open' },
       fn: () => { const c = Math.round(rand(20, 40)); R.coins += c; R.earned += c; return `ได้ ${c} 🪙`; } }, PASS] }),
   () => ({ title: '⛩ ศาลพระภูมิร้าง', sub: 'ศาลเล็กๆ มีแสงม่วงเรืองรอง ดูเหมือนจะต้องการเครื่องเซ่น', opts: [
-    { icon: '🩸', name: 'ไหว้ด้วยเลือด', desc: `เสีย HP 15% · ได้อัปเกรดสุ่ม 1 อย่าง`, word: { th: 'ไหว้', en: 'pray' },
+    { icon: '🩸', name: 'ไหว้ด้วยเลือด', desc: `เสีย HP 15% · ได้อัปเกรดสุ่ม 1 อย่าง`, word: { th: 'ไหว้', en: 'offer' },
       cond: () => R.php > R.pmax * 0.2, fn: () => { R.php -= Math.round(R.pmax * 0.15); const u = randomUp(); applyUp(u); return `ได้ ${u.icon} ${u.name}`; } }, PASS] }),
   () => ({ title: '🐈 แมวจรจัด', sub: 'แมวผอมๆ ร้องเหมียวๆ เดินตามไม่ยอมไป', opts: [
     { icon: '🐟', name: 'ให้อาหาร', desc: 'จ่าย 15 🪙 · ได้โล่ 1 ครั้ง + ฟื้น HP 10', word: { th: 'ให้อาหาร', en: 'feed' },
@@ -2151,6 +2157,9 @@ function makeWord(text, lang, kind) {
 
 /* ================= State ================= */
 const $ = s => document.querySelector(s);
+function setText(el, v) { v = String(v); if (el && el._t !== v) { el._t = v; el.textContent = v; } }
+function setHtml(el, v) { if (el && el._h !== v) { el._h = v; el.innerHTML = v; } }
+function setW(el, v) { if (el && el._w !== v) { el._w = v; el.style.width = v; } }
 const kb = $('#kb'), arena = $('#arena');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 document.body.classList.toggle('is-touch', IS_TOUCH);
@@ -2163,8 +2172,7 @@ function setKb(val) {
 function syncKbBtn() {
   const on = document.activeElement === kb;
   document.body.classList.toggle('kb-on', on);
-  const btn = $('#kbBtn');
-  if (btn) btn.textContent = on ? '⌨ ซ่อน' : '⌨ พิมพ์';
+  setText($('#kbBtn'), on ? '⌨ ซ่อน' : '⌨ พิมพ์');
 }
 function focusKB(force = false) {
   if (IS_TOUCH && !force) {
@@ -2179,7 +2187,20 @@ function blurKB() {
   if (IS_TOUCH && document.activeElement === kb) kb.blur();
   syncKbBtn();
 }
+const CFG_KEY = 'typegame.cfg.v1';
 const cfg = { mode: 'th', diff: 'normal' };
+try {
+  const sc = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
+  if (sc) {
+    if (sc.mode === 'th' || sc.mode === 'en' || sc.mode === 'bi') cfg.mode = sc.mode;
+    if (DIFF[sc.diff]) cfg.diff = sc.diff;
+  }
+} catch (e) {}
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify({ mode: cfg.mode, diff: cfg.diff })); } catch (e) {} }
+function syncCfgUI() {
+  document.querySelectorAll('[data-group=mode] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.mode));
+  document.querySelectorAll('[data-group=diff] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.diff));
+}
 let S, R, FOE = ENEMIES[0], phase = 'menu', PK = null, SHOP = null;   // phase: menu | fight | pick | shop | result
 const HEAL_BETWEEN = 0.15;   // ฟื้นเลือดหลังชนะแต่ละไฟต์ (สัดส่วนของ HP สูงสุด)
 
@@ -2240,7 +2261,7 @@ function freshState() {
     combo: 0, maxCombo: 0, buf: '',
     slots: [null, null, null], def: null,
     enemy: { state: 'idle', t: 3, charge: 0, chargeMax: 1 },
-    freeze: 0,
+    freeze: 0, activeTime: 0,
     stats: { correct: 0, errors: 0, words: 0, blocks: 0, counters: 0, start: 0, end: 0, miss: {} }
   };
 }
@@ -2831,7 +2852,7 @@ renderAudioBtns();
 $('#mute').onclick = () => {
   muted = !muted; saveAudioPref(); renderAudioBtns();
   if (muted) BGM.stop(); else BGM.start();
-  kb.focus();
+  focusKB();
 };
 $('#bgmBtn').onclick = () => {
   bgmOn = !bgmOn;
@@ -2839,7 +2860,7 @@ $('#bgmBtn').onclick = () => {
   saveAudioPref(); renderAudioBtns();
   if (bgmOn) BGM.start(); else BGM.stop();
   toast(bgmOn ? '🎵 เปิดเพลงประกอบแล้ว' : '🎵 ปิดเพลงประกอบ');
-  kb.focus();
+  focusKB();
 };
 document.addEventListener('visibilitychange', () => BGM.sync());
 window.addEventListener('pointerdown', () => BGM.unlock(), { passive: true });
@@ -2894,7 +2915,7 @@ function play(f, st) { f.st = st; f.t = 0; lastStageF = -1; }
    baseline. When idle-1 has loaded, drawStage draws these instead of her pixel sprite, switching
    frames on a timeline like the sprite ANIMS. Missing files = pixel art as before. */
 const AIRIN_FRAMES = [
-  'idle-1', 'idle-2', 'idle-3', 'idle-4', 'idle-5', 'idle-6', 'idle-7', 'idle-8', 'idle-9', 'idle-10',
+  'idle-1', 'idle-2', 'idle-3',
   'attack-0', 'attack-1', 'attack-1b', 'attack-1c', 'attack-2', 'attack-2b', 'attack-2c', 'attack-3', 'attack-3b', 'attack-4',
   'block-0', 'block-0b', 'block-1', 'block-1b', 'block-2', 'block-2b', 'block-2c', 'block-3b', 'block-3', 'block-4',
   'hurt-0', 'hurt-1', 'hurt-1b', 'hurt-2', 'hurt-2b', 'hurt-2c', 'hurt-3', 'hurt-3b', 'hurt-4', 'hurt-5',
@@ -3347,6 +3368,11 @@ function drawStageBackdrop(bg, A) {
   }
   sctx.restore();
 }
+let roboCv = null;
+function getRoboCv() {
+  if (!roboCv) { const rb = new Px(16, 12); rb.blit(ROBO.rows, 0, 0, ROBO.pal); rb.outline(OUT); roboCv = rb.toCanvas(document.createElement('canvas')); }
+  return roboCv;
+}
 function drawStage() {
   const sf = airinArtOn ? 30 : FPS;   // painted frames move at 30 fps; pixel sprites still step at FPS
   const fr = Math.floor(gclock * sf);
@@ -3355,13 +3381,13 @@ function drawStage() {
   const gt = Math.floor(gclock * FPS) / FPS, A = FIG.P, O = FIG.E;
   if (CHARS.twins) CHARS.twins.alive = S && S.twins ? S.twins.map(t => t.hp > 0 ? 1 : 0) : [1, 1];
   const art = airinArtOn && A.id === 'airin';   // painted keyframes replace Airin's pixel sprite
+  const eart = !!enemyArt(O);   // painted enemy still replaces its pixel sprite
   const bg = stageBgImg();
   sctx.imageSmoothingEnabled = false;
   if (bg) drawStageBackdrop(bg, A);
   else { sctx.setTransform(2, 0, 0, 2, 0, 0); sctx.drawImage(BG, 0, 0); }
-  const RA = renderFig(A), RO = renderFig(O);
-  if (S && S.enraged && O.st !== 'charge' && O.st !== 'ko') { const g = Math.floor(gclock * FPS) % 2 ? '#e879f9' : '#a855f7'; RO.px.outline(g); RO.px.outline(g + '66'); }
-  const eart = !!enemyArt(O);   // painted enemy still replaces its pixel sprite
+  const RA = art ? null : renderFig(A), RO = eart ? null : renderFig(O);
+  if (RO && S && S.enraged && O.st !== 'charge' && O.st !== 'ko') { const g = Math.floor(gclock * FPS) % 2 ? '#e879f9' : '#a855f7'; RO.px.outline(g); RO.px.outline(g + '66'); }
   const xA = art ? A.x - knock(A) : A.x + RA.pose.travel * 50 - knock(A), xO = eart ? O.x + knock(O) : O.x - RO.pose.travel * 50 + knock(O);
   // เงาใต้เท้าสำหรับสไปรต์โค้ด (ตัวละครภาพวาดมี drawGroundShadow ตามตำแหน่งเท้าจริงแล้ว)
   if (bg) {
@@ -3379,9 +3405,9 @@ function drawStage() {
     for (let i = 0; i < 4; i++) pset(x - dir * (6 + i * 4 + k * 8), GROUND - 1 - Math.round(k * 3 + (i % 2)), k > .6 ? '#6d4bd6' : '#a78bfa');
   };
   dust(xA, A, 1); dust(xO, O, -1);
-  // คีย์บอทลอยตามไอริน
-  const rb = new Px(16, 12); rb.blit(ROBO.rows, 0, 0, ROBO.pal); rb.outline(OUT);
-  sctx.drawImage(rb.toCanvas(tmpCv()), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + RA.pose.travel * 10), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
+  // คีย์บอทลอยตามไอริน (แคชภาพครั้งเดียว)
+  const roboTravel = RA ? RA.pose.travel * 10 : (A.st === 'attack' ? Math.sin(Math.min(1, A.t / .55) * Math.PI) * 6 : 0);
+  sctx.drawImage(getRoboCv(), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + roboTravel), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
   // ออร่าท่าไม้ตาย
   if (!art && A.st === 'ult') for (let i = 0; i < 22; i++) {
     const ph = (gclock * .8 + i * .37) % 1;
@@ -3859,7 +3885,7 @@ function finishUltCine() {
   setTimeout(() => { if (!ULT_CINE) { el.hidden = true; el.className = ''; } }, 210);
   updatePauseBtn();
   if (cur.onImpact) cur.onImpact();
-  kb.focus();
+  focusKB();
 }
 function cancelUltCine() {
   if (!ULT_CINE) return;
@@ -4149,8 +4175,10 @@ function setPause(p) {
     PAUSE_SEL = 0;
     $('#pauseSub').textContent = pauseStatusText();
     renderPause();
+    blurKB(); focusKB();
+  } else {
+    focusKB(phase === 'fight');
   }
-  kb.focus();
 }
 function cleanupActiveState() {
   cancelUltCine();
@@ -4189,11 +4217,22 @@ function saveRunSnapshot(stageOverride) {
       trail: R.endless ? R.trail : null
     },
     fight: stage === 'fight' && S ? {
-      foe: { id: FOE.id, name: FOE.name, hp: FOE.hp, dmg: FOE.dmg, idle: FOE.idle, elite: !!FOE.elite },
-      php: Math.ceil(S.php), ehp: Math.ceil(S.ehp), emax: S.emax,
+      foe: { id: FOE.id, name: FOE.name, hp: FOE.hp, dmg: FOE.dmg, idle: FOE.idle, charge: FOE.charge, elite: !!FOE.elite },
+      php: Math.ceil(S.php), ehp: Math.ceil(S.ehp), emax: S.emax, elem: S.elem || null,
       ult: Math.round(S.ult), shields: S.shields, enraged: !!S.enraged,
-      twins: S.twins ? S.twins.map(t => ({ ...t })) : null
-    } : null
+      twins: S.twins ? S.twins.map(t => ({ ...t })) : null,
+      activeTime: S.activeTime || 0,
+      stats: { correct: S.stats.correct, errors: S.stats.errors, words: S.stats.words, blocks: S.stats.blocks, counters: S.stats.counters, miss: { ...S.stats.miss } }
+    } : null,
+    pick: stage === 'pick' && PK ? {
+      training: !!PK.training, elite: !!PK.elite,
+      cards: PK.cards.map(c => ({ id: c.up.id, ch: c.up.ch || null }))
+    } : null,
+    shop: stage === 'shop' && SHOP ? {
+      rollCost: SHOP.rollCost,
+      items: SHOP.items.map(it => ({ id: it.up.id, ch: it.up.ch || null, price: it.price, sold: !!it.sold }))
+    } : null,
+    eventIdx: stage === 'event' && CH && CH.eventIdx != null ? CH.eventIdx : null
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(snap)); } catch (e) {}
 }
@@ -4227,8 +4266,7 @@ function continueRun() {
   cleanupActiveState();
   cfg.mode = snap.mode || cfg.mode;
   cfg.diff = DIFF[snap.diff] ? snap.diff : cfg.diff;
-  document.querySelectorAll('[data-group=mode] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.mode));
-  document.querySelectorAll('[data-group=diff] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.diff));
+  syncCfgUI();
   const sr = snap.R;
   R = newRun();
   Object.assign(R, {
@@ -4250,19 +4288,12 @@ function continueRun() {
   if (snap.stage === 'fight' && snap.fight) {
     const base = ENEMIES.find(e => e.id === snap.fight.foe.id) || ENEMIES[0];
     FOE = { ...base, ...snap.fight.foe };
-    startFight();
-    S.php = Math.min(S.pmax, Math.max(1, snap.fight.php));
-    S.ehp = Math.min(S.emax, Math.max(1, snap.fight.ehp));
-    S.ult = snap.fight.ult || 0;
-    S.shields = snap.fight.shields || 0;
-    S.enraged = !!snap.fight.enraged;
-    if (snap.fight.twins && S.twins) S.twins = snap.fight.twins.map(t => ({ ...t }));
-    renderHUD(); renderWords();
+    startFight(snap.fight);
     toast('▶ กลับมาเล่นต่อ!');
-  } else if (snap.stage === 'pick') showPick();
-  else if (snap.stage === 'shop') showShop();
+  } else if (snap.stage === 'pick') showPick(!!(snap.pick && snap.pick.training), snap.pick || { restored: true });
+  else if (snap.stage === 'shop') showShop(snap.shop || null);
   else if (snap.stage === 'rest') showRest();
-  else if (snap.stage === 'event') showEvent();
+  else if (snap.stage === 'event') showEvent(snap.eventIdx);
   else if (snap.stage === 'bossStory') showStory(R.at);
   else showMap();
 }
@@ -4388,8 +4419,9 @@ function setPortrait() {
 }
 function renderHUD() {
   const pw = S.php / S.pmax * 100, ew = S.ehp / S.emax * 100;
-  $('#phpBar').style.width = $('#phpLag').style.width = pw + '%';
-  $('#ehpBar').style.width = $('#ehpLag').style.width = ew + '%';
+  const pwS = pw.toFixed(2) + '%', ewS = ew.toFixed(2) + '%';
+  setW($('#phpBar'), pwS); setW($('#phpLag'), pwS);
+  setW($('#ehpBar'), ewS); setW($('#ehpLag'), ewS);
   $('#hud .hpbox.p').classList.toggle('low', S.running && pw <= 30);
   setPortrait();
   // v5: เพชรบอกความคืบหน้าชั้น + ความแม่น/WPM สด (ซ่อนไว้ใน v3/v4 ด้วย CSS)
@@ -4399,33 +4431,33 @@ function renderHUD() {
     fp.dataset.k = pipKey;
     fp.innerHTML = pipKey < 0 ? '' : Array.from({ length: MAP_LAYERS }, (_, i) => `<i class="${i < pipKey ? 'done' : i === pipKey ? 'on' : ''}"></i>`).join('');
   }
-  const st = S.stats, mins = Math.max(1 / 60, (performance.now() - (st.start || performance.now())) / 60000);
+  const st = S.stats, mins = Math.max(1 / 60, (S.activeTime || 0) / 60);
   const lsTxt = `ACCURACY <b>${st.correct + st.errors ? Math.round(st.correct / (st.correct + st.errors) * 100) : 100}%</b><i>|</i>WPM <b>${S.running ? Math.round(st.correct / 5 / mins) : 0}</b>`;
-  const ls = $('#liveStats'); if (ls.innerHTML !== lsTxt) ls.innerHTML = lsTxt;
-  $('#phpNum').textContent = Math.ceil(S.php) + ' / ' + S.pmax;
-  $('#ehpNum').textContent = Math.ceil(S.ehp) + ' / ' + S.emax;
-  $('#stBar').style.width = S.stamina + '%';
+  setHtml($('#liveStats'), lsTxt);
+  setText($('#phpNum'), Math.ceil(S.php) + ' / ' + S.pmax);
+  setText($('#ehpNum'), Math.ceil(S.ehp) + ' / ' + S.emax);
+  setW($('#stBar'), S.stamina.toFixed(1) + '%');
   $('#stamBox').classList.toggle('tired', S.tired);
-  $('#tired').textContent = S.tired ? 'เหนื่อย! ดาเมจ ×0.5' : '';
-  $('#ultBar').style.width = S.ult + '%';
-  $('#ultPct').textContent = S.ult >= 100 ? 'พร้อม!' : Math.floor(S.ult) + '%';
-  $('#pTag').textContent = (S.shields ? '🛡️×' + S.shields : '') + (R.revive ? ' 🪽' : '');
+  setText($('#tired'), S.tired ? 'เหนื่อย! ดาเมจ ×0.5' : '');
+  setW($('#ultBar'), S.ult.toFixed(1) + '%');
+  setText($('#ultPct'), S.ult >= 100 ? 'พร้อม!' : Math.floor(S.ult) + '%');
+  setText($('#pTag'), (S.shields ? '🛡️×' + S.shields : '') + (R.revive ? ' 🪽' : ''));
   $('#ultBtn').classList.toggle('ready', S.ult >= 100 && !S.ultMode);
-  $('#combo').innerHTML = S.combo >= 2 ? `COMBO ${S.combo}<small>ดาเมจ ×${comboMult().toFixed(1)}</small>` : '';
+  setHtml($('#combo'), S.combo >= 2 ? `COMBO ${S.combo}<small>ดาเมจ ×${comboMult().toFixed(1)}</small>` : '');
   // แสดงธาตุ + จุดอ่อนศัตรู (ปิดในฝึกซ้อมและ PvP)
   if (!R.pvp && !R.practice && S.running) {
     const baseTag = FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1);
     const elInfo = S.twins ? '🔴 แพ้ 💧 · 🔵 แพ้ 🌪️' : (S.elem && ELEMENTS[S.elem] ? `${ELEMENTS[S.elem].icon} แพ้ ${ELEMENTS[ELEMENTS[S.elem].weak].icon}` : '');
-    $('#eTag').textContent = elInfo ? `${baseTag} · ${elInfo}` : baseTag;
+    setText($('#eTag'), elInfo ? `${baseTag} · ${elInfo}` : baseTag);
   }
   // แถบเลือดแฝด 2 ตัว
   const th = $('#twinsHud');
   if (S.twins && S.running) {
     th.hidden = false;
-    th.innerHTML = S.twins.map((t, i) =>
+    setHtml(th, S.twins.map((t, i) =>
       `<div class="tbar2${t.hp <= 0 ? ' dead' : ''}"><div class="tn"><span>${t.icon} ${t.name} (แพ้ ${ELEMENTS[ELEMENTS[t.elem].weak].icon})</span><span>${Math.ceil(t.hp)}/${t.max}</span></div>` +
-      `<div class="bar"><i style="width:${t.hp / t.max * 100}%;background:${i === 0 ? '#ef4444' : '#38bdf8'}"></i></div></div>`
-    ).join('');
+      `<div class="bar"><i style="width:${(t.hp / t.max * 100).toFixed(1)}%;background:${i === 0 ? '#ef4444' : '#38bdf8'}"></i></div></div>`
+    ).join(''));
   } else th.hidden = true;
   // แถบสถานะกลไกบอสใหม่
   const mb = $('#mechBar');
@@ -4436,8 +4468,7 @@ function renderHUD() {
     mb.className = FOE.bossMech + (S.enraged ? ' rage' : '');
     // HUD v5: [ป้ายชื่อกลไก][ไอคอน][คำอธิบาย][ตัวนับ] — textContent ยังมีข้อความไทยเดิม (เทสต์เช็ก 'กระจก')
     const mset = (tag, ic, tx, ct) => {
-      const h = `<b class="tg">${tag}</b><span class="ic">${ic}</span><span class="tx">${tx}</span>${ct ? `<em class="ct">${ct}</em>` : ''}`;
-      if (mb._h !== h) { mb.innerHTML = h; mb._h = h; }
+      setHtml(mb, `<b class="tg">${tag}</b><span class="ic">${ic}</span><span class="tx">${tx}</span>${ct ? `<em class="ct">${ct}</em>` : ''}`);
     };
     if (FOE.bossMech === 'swap' && S.keySwap) {
       const rem = Math.max(0, Math.ceil(S.keySwap.nextAt - gclock));
@@ -4449,21 +4480,21 @@ function renderHUD() {
 
   if (S.def) {
     const e = S.enemy, rem = e.chargeMax - e.charge;
-    $('#defBar').style.width = Math.min(100, e.charge / e.chargeMax * 100) + '%';
-    $('#defWin').style.width = Math.min(100, counterWin() / e.chargeMax * 100) + '%';
+    setW($('#defBar'), Math.min(100, e.charge / e.chargeMax * 100).toFixed(2) + '%');
+    setW($('#defWin'), Math.min(100, counterWin() / e.chargeMax * 100).toFixed(2) + '%');
     const gold = rem <= counterWin(), early = defEarly();
     $('#defBox').classList.toggle('counter', gold && !early);
     $('#defBox').classList.toggle('early', gold && early);
-    $('#defBox .lbl').textContent = gold && early ? 'เริ่มพิมพ์ก่อนช่วงทอง = กันได้ แต่ไม่สวนกลับ' : gold ? '⚡ เริ่มพิมพ์ตอนนี้ให้จบทัน = สวนกลับ (คำต่อไป ×2)' : R.pvp ? `คู่แข่งปล่อยท่าหนัก ${S.pvDmg}! พิมพ์เพื่อกัน` : 'ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน';
+    setText($('#defBox .lbl'), gold && early ? 'เริ่มพิมพ์ก่อนช่วงทอง = กันได้ แต่ไม่สวนกลับ' : gold ? '⚡ เริ่มพิมพ์ตอนนี้ให้จบทัน = สวนกลับ (คำต่อไป ×2)' : R.pvp ? `คู่แข่งปล่อยท่าหนัก ${S.pvDmg}! พิมพ์เพื่อกัน` : 'ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน');
   }
   if (S.ultMode) {
     const f = S.ultTime / S.ultMax;
-    $('#ultTimeBar').style.width = (f * 100) + '%';
-    $('#ultSec').textContent = Math.max(0, S.ultTime).toFixed(1) + 's';
+    setW($('#ultTimeBar'), (f * 100).toFixed(2) + '%');
+    setText($('#ultSec'), Math.max(0, S.ultTime).toFixed(1) + 's');
     $('#ultBox').classList.toggle('low', f < 0.3);
   }
   arena.classList.toggle('frozen', S.freeze > 0);
-  if (R.pvp && S.running) $('#eTag').textContent = (S.pvOpp.combo >= 2 ? 'COMBO ' + S.pvOpp.combo : 'PvP') + (S.pvOpp.ult >= 100 ? ' · ⚡ท่าไม้ตายพร้อม' : '');
+  if (R.pvp && S.running) setText($('#eTag'), (S.pvOpp.combo >= 2 ? 'COMBO ' + S.pvOpp.combo : 'PvP') + (S.pvOpp.ult >= 100 ? ' · ⚡ท่าไม้ตายพร้อม' : ''));
 }
 
 /* ================= Loop ================= */
@@ -4504,14 +4535,17 @@ let last = 0;
 function loop(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   const paused = PAUSED || (S && S.paused), frozen = S && S.freeze > 0;
+  const activeFight = !!(S && S.running && !paused && !S.tour && !ULT_CINE);
+  if (activeFight) S.activeTime += dt;
   if (frozen && !paused) S.freeze -= dt * 1000;
-  else if (S && S.running && !paused && !S.tour && !ULT_CINE) update(dt);
+  else if (activeFight) update(dt);
   if (!paused && !frozen) stageTick(dt);
   if (SHOP && (phase === 'shop' || phase === 'shopExit')) drawShopCat(dt);
   if (ST && phase === 'story') storyTick(dt);
   if (R && R.pvp) pvTick(ts);
-  if (S) renderHUD();
-  drawStage();
+  const onStage = phase === 'fight' || phase === 'story' || phase === 'busy';
+  if (S && onStage) renderHUD();
+  if (onStage && (!paused || lastStageF < 0)) drawStage();
   BGM.sync();
   requestAnimationFrame(loop);
 }
@@ -4569,10 +4603,12 @@ function showRest() {
     { icon: '🥋', name: 'ฝึกซ้อม', desc: 'เลือกอัปเกรด 1 ใน 3 (ไม่ฟื้นเลือด)', word: { th: 'ฝึก', en: 'train' }, fn: () => 'pick' }] });
   saveRunSnapshot('rest');
 }
-function showEvent() {
-  const ev = pick(EVENTS)();
+function showEvent(savedIdx) {
+  const idx = savedIdx != null && EVENTS[savedIdx] ? savedIdx : Math.floor(Math.random() * EVENTS.length);
+  const ev = EVENTS[idx]();
   ev.opts = ev.opts.map(o => ({ ...o, fn: () => { const msg = o.fn(); if (msg) toast(msg); } }));
   showChoice(ev);
+  CH.eventIdx = idx;
   saveRunSnapshot('event');
 }
 // หน้าตัวเลือกกลาง: พิมพ์คำบนการ์ดเพื่อเลือก
@@ -4679,15 +4715,31 @@ function chDo(o) {
   if (!o.nd && !o.end) showMap();
 }
 
-function startFight() {
+function startFight(restore) {
   ST = null; hideCineUI(); PAUSED = false;
   S = freshState();
   FIG.P.x = 96; FIG.E.id = FOE.sprite; FIG.E.x = 228; play(FIG.P, 'idle'); play(FIG.E, 'idle');
-  if (R.storyBonus === 'ult') S.ult = Math.min(100, S.ult + 50);
-  if (R.storyBonus === 'shield') S.shields++;
-  R.storyBonus = null;
+  if (restore) {
+    S.php = Math.max(1, Math.min(S.pmax, restore.php));
+    if (restore.emax) S.emax = restore.emax;
+    S.ehp = Math.max(1, Math.min(S.emax, restore.ehp));
+    if (restore.elem) S.elem = restore.elem;
+    S.ult = Math.max(0, Math.min(100, restore.ult || 0));
+    S.shields = restore.shields || 0;
+    S.enraged = !!restore.enraged;
+    if (restore.twins && S.twins) S.twins = restore.twins.map(t => ({ ...t }));
+    S.activeTime = restore.activeTime || 0;
+    if (restore.stats) {
+      Object.assign(S.stats, restore.stats);
+      S.stats.miss = { ...(restore.stats.miss || {}) };
+    }
+  } else {
+    if (R.storyBonus === 'ult') S.ult = Math.min(100, S.ult + 50);
+    if (R.storyBonus === 'shield') S.shields++;
+    R.storyBonus = null;
+  }
   $('#eName').textContent = FOE.name;
-  $('#eTag').textContent = FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1);
+  setText($('#eTag'), FOE.boss ? 'BOSS' : FOE.elite ? 'ELITE' : 'Lv.' + ((R.at && R.at.layer || 0) + 1));
   const where = R.bossMode ? '👑 ท้าดวลบอส'
     : R.endless ? `♾ ด่าน ${R.wave}` + (META.endless ? ` · สถิติ ${META.endless}` : '')
     : `ชั้น ${R.at.layer + 1} / ${MAP_LAYERS}`;
@@ -4697,14 +4749,14 @@ function startFight() {
   if (FOE.bossMech === 'swap') rollKeySwap(true);
   phase = 'fight'; loadUltFrames();
   S.running = true; S.stats.start = performance.now();
-  P.className = 'fighter'; E.className = 'fighter'; S.enraged = false;
+  P.className = 'fighter'; E.className = 'fighter';
   $('#pickScr').hidden = true; $('#ultBox').hidden = true; $('#pauseScr').hidden = true;
   updatePauseBtn();
   saveRunSnapshot('fight');
   kb.value = ''; focusKB(true); ac();
   renderWords();
   banner(FOE.icon + ' ' + FOE.name, trait(FOE));
-  if (R.trail.length === 1) toast(cfg.mode === 'en' ? 'พร้อม! ตั้งแป้นเป็นภาษาอังกฤษ' : cfg.mode === 'th' ? 'พร้อม! ตั้งแป้นเป็นภาษาไทย' : IS_TOUCH ? 'พร้อม! สลับภาษาด้วยปุ่ม 🌐 บนแป้น' : 'พร้อม! สลับแป้นด้วย ~ หรือ Alt+Shift');
+  if (!restore && R.trail.length === 1) toast(cfg.mode === 'en' ? 'พร้อม! ตั้งแป้นเป็นภาษาอังกฤษ' : cfg.mode === 'th' ? 'พร้อม! ตั้งแป้นเป็นภาษาไทย' : IS_TOUCH ? 'พร้อม! สลับภาษาด้วยปุ่ม 🌐 บนแป้น' : 'พร้อม! สลับแป้นด้วย ~ หรือ Alt+Shift');
   if (!R.practice && !R.bossMode && !navigator.webdriver && !lsGet(TOUR_KEY)) startTour();   // ไฟต์จริงครั้งแรก → แนะนำหน้าจอ
 }
 
@@ -4717,7 +4769,7 @@ function endFight(win) {
   const st = S.stats, T = R.stats;
   for (const k of ['correct', 'errors', 'words', 'blocks', 'counters']) T[k] += st[k];
   for (const [c, n] of Object.entries(st.miss)) T.miss[c] = (T.miss[c] || 0) + n;
-  R.time += st.end - st.start; R.maxCombo = Math.max(R.maxCombo, S.maxCombo);
+  R.time += Math.round((S.activeTime || 0) * 1000) || (st.end - st.start); R.maxCombo = Math.max(R.maxCombo, S.maxCombo);
   R.php = S.php; R.shields = S.shields;
   let coins = 0;
   if (win) { R.cleared++; coins = R.bossMode ? 0 : fightCoins(st, S.maxCombo); R.coins += coins; R.earned += coins; }
@@ -4744,23 +4796,26 @@ function applyUp(up) {
   R.ups.push(up.icon + ' ' + up.name);
   R.php = Math.min(R.php, R.pmax);
 }
-function showPick(training) {
+function showPick(training, savedPick) {
   phase = 'pick';
-  const healed = training ? 0 : Math.min(R.pmax - R.php, Math.round(R.pmax * (HEAL_BETWEEN + lv('heal') * 0.05)));
+  if (savedPick) training = !!savedPick.training;
+  const isElite = savedPick && savedPick.cards ? !!savedPick.elite : (!training && !!(FOE && FOE.elite));
+  const healed = (training || savedPick) ? 0 : Math.min(R.pmax - R.php, Math.round(R.pmax * (HEAL_BETWEEN + lv('heal') * 0.05)));
   R.php += healed;
   updatePauseBtn();
-  saveRunSnapshot('pick');
-  const ups = shuffle(upPool()).slice(0, 3 + lv('card') + (!training && FOE.elite ? 1 : 0));
+  const restoredUps = savedPick && Array.isArray(savedPick.cards) ? savedPick.cards.map(upgradeFromSnap).filter(Boolean) : [];
+  const ups = restoredUps.length ? restoredUps : shuffle(upPool()).slice(0, 3 + lv('card') + (isElite ? 1 : 0));
   const used = new Set();
-  PK = { buf: '', cards: ups.map(up => {
+  PK = { buf: '', training: !!training, elite: !!isElite, cards: ups.map(up => {
     const lang = pickLang();
-    const word = shuffle(PICK_WORDS[lang]).find(t => !used.has(t[0])) || shuffle(PICK_WORDS[lang]).find(t => !used.has(t)) ;
+    const word = shuffle(PICK_WORDS[lang]).find(t => !used.has(t[0])) || shuffle(PICK_WORDS[lang]).find(t => !used.has(t));
     used.add(word[0]); used.add(word);
     return { up, w: makeWord(word, lang, 'pick') };
   }) };
+  saveRunSnapshot('pick');
   $('#pickScr .title').textContent = training ? '🥋 ฝึกซ้อม: เลือกอัปเกรด' : 'ชนะ! เลือกอัปเกรด';
   $('#pickSub').textContent = (healed ? `พักหายใจ ฟื้น HP +${healed} · ` : '') + `HP ${Math.ceil(R.php)} / ${R.pmax} · 🪙 ${R.coins}` +
-    (!training && FOE.elite ? ' · ชนะศัตรูเก่ง: การ์ด +1 ใบ' : '');
+    (isElite ? ' · ชนะศัตรูเก่ง: การ์ด +1 ใบ' : '');
   $('#pickPath').innerHTML = trailHTML();
   $('#pickCards').innerHTML = PK.cards.map((c, i) => {
     const n = R.taken[c.up.id] || 0;
@@ -4802,24 +4857,32 @@ function choose(c) {
 
 /* ---------- ร้านค้า (พิมพ์เพื่อซื้อ) ---------- */
 const shopLang = () => cfg.mode === 'en' ? 'en' : 'th';
-function shopStock() {
-  const pool = UPGRADES.filter(u => u.id !== 'heal' && !(u.once && R.taken[u.id]) && (!u.cond || u.cond(R)));
-  pool.push(letterUpgrade());
-  const items = shuffle(pool).slice(0, 3).map(up => ({ up, price: upPrice(up) }));
-  items.push({ up: POTION, price: POTION.price });
+function assignShopWords(items) {
   const used = new Set(Object.values(SHOP_CMD[shopLang()]).map(w => w[0]));
   for (const it of items) {
     const lang = pickLang();
-    const word = shuffle(SHOP_WORDS[lang]).find(t => !used.has(t[0]));
+    const word = shuffle(SHOP_WORDS[lang]).find(t => !used.has(t[0])) || shuffle(SHOP_WORDS[lang])[0];
     used.add(word[0]);
     it.w = makeWord(word, lang, 'buy');
   }
   return items;
 }
-function showShop() {
+function shopStock() {
+  const pool = UPGRADES.filter(u => u.id !== 'heal' && !(u.once && R.taken[u.id]) && (!u.cond || u.cond(R)));
+  pool.push(letterUpgrade());
+  const items = shuffle(pool).slice(0, 3).map(up => ({ up, price: upPrice(up) }));
+  items.push({ up: POTION, price: POTION.price });
+  return assignShopWords(items);
+}
+function showShop(savedShop) {
   phase = 'shop';
   const L = shopLang();
-  SHOP = { buf: '', items: shopStock(), rollCost: lv('dice') ? 0 : 10, t: 0, st: 'wave', say: pick(SHOP_SAY.hi),
+  const restored = savedShop && Array.isArray(savedShop.items) && savedShop.items.length
+    ? savedShop.items.map(s => { const up = upgradeFromSnap(s); return up ? { up, price: s.price != null ? s.price : (up === POTION ? POTION.price : upPrice(up)), sold: !!s.sold } : null; }).filter(Boolean)
+    : null;
+  const items = restored && restored.length ? assignShopWords(restored) : shopStock();
+  const rollCost = savedShop && savedShop.rollCost != null ? savedShop.rollCost : (lv('dice') ? 0 : 10);
+  SHOP = { buf: '', items, rollCost, t: 0, st: 'wave', say: pick(SHOP_SAY.hi),
          roll: { w: makeWord(SHOP_CMD[L].roll, L, 'roll') }, leave: { w: makeWord(SHOP_CMD[L].leave, L, 'leave') } };
   $('#shopPath').innerHTML = trailHTML();
   $('#pickScr').hidden = true; $('#shopScr').hidden = false;
@@ -4883,6 +4946,7 @@ function shopDo(o) {
   R.coins -= price;
   if (o === SHOP.roll) {
     SHOP.items = shopStock(); SHOP.rollCost = SHOP.rollCost ? SHOP.rollCost + 5 : 10; catSay('roll', 'wave');
+    saveRunSnapshot('shop');
     tone(700, 0.08, 'triangle', 0.1); renderShop(true); return;
   }
   o.up.apply(R.mod, R);
@@ -4890,6 +4954,7 @@ function shopDo(o) {
   R.bought.push(o.up.icon + ' ' + o.up.name);
   R.php = Math.min(R.php, R.pmax);
   o.sold = true; catSay('buy', 'wave');
+  saveRunSnapshot('shop');
   [880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.12), i * 70));
   renderShop();
 }
@@ -4993,7 +5058,7 @@ function showResult(win) {
       META.shards += 15; META.total += 15; saveMeta();
       gainHtml = `<span class="shard">+15 💎</span> โบนัสท้าดวลบอส · มีทั้งหมด <span class="shard">${META.shards} 💎</span>`;
     }
-    $('#resGain').innerHTML = gainHtml;
+    const rg = $('#resGain'); rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
     $('#resUps').innerHTML = '—';
     $('#againBtn').innerHTML = '🔄 เล่นใหม่ <kbd>Enter</kbd>';
     const langs = cfg.mode === 'bi' ? ['th', 'en'] : [cfg.mode];
@@ -5017,8 +5082,9 @@ function showResult(win) {
     stat(`${R.earned}`, 'เหรียญที่หาได้');
   const parts = runShards(win), gain = parts.reduce((a, p) => a + p[1], 0);
   META.shards += gain; META.total += gain; META.runs++; if (win) META.wins++; META.best = Math.max(META.best, R.cleared); saveMeta();
-  $('#resGain').innerHTML = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักไฟต์ก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
+  const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักไฟต์ก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
     (R.revived ? ' · 🪽 ใช้ขนนกฟีนิกซ์แล้ว' : '');
+  rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
   $('#resUps').innerHTML = (R.ups.length ? R.ups.map(esc).join(' · ') : '—') +
     (R.bought.length ? `<br>ซื้อจากร้าน: ${R.bought.map(esc).join(' · ')}` : '');
   const langs = cfg.mode === 'bi' ? ['th', 'en'] : [cfg.mode];
@@ -5048,7 +5114,8 @@ function showMeta() {
   phase = 'meta';
   updatePauseBtn();
   const L = metaLang();
-  MT = { buf: '', back, opts: PERKS.map(p => ({ p, w: makeWord(p.w[L], L, 'perk') })), exit: { w: makeWord(META_EXIT[L], L, 'exit') }, reset: { w: makeWord(META_RESET[L], L, 'exit') }, armed: 0 };
+  const dual = (obj, kind) => ({ w: makeWord(obj[L], L, kind), ws: Object.entries(obj).map(([l, t]) => makeWord(t, l, kind)) });
+  MT = { buf: '', back, opts: PERKS.map(p => ({ p, ...dual(p.w, 'perk') })), exit: dual(META_EXIT, 'exit'), reset: dual(META_RESET, 'exit'), armed: 0 };
   $('#metaSub').textContent = `เล่นมาแล้ว ${META.runs} รัน · พิชิต ${META.wins} · ได้เศษคริสตัลรวม ${META.total} 💎`;
   $('#metaCards').innerHTML = MT.opts.map((o, i) => `<button class="upc" data-i="${i}"><div class="ic">${o.p.icon}</div><div class="nm">${esc(o.p.name)}</div>` +
     `<div class="lv"></div><div class="ds">${esc(o.p.desc)}</div><div class="pr"></div><div class="w"></div></button>`).join('');
@@ -5064,18 +5131,19 @@ const metaOpen = () => MT.opts.filter(o => lv(o.p.id) < o.p.max).concat(MT.exit,
 function renderMeta() {
   $('#metaShards').textContent = `💎 ${META.shards}`;
   $('#metaCards').querySelectorAll('.upc').forEach((el, i) => {
-    const o = MT.opts[i], l = lv(o.p.id), full = l >= o.p.max, c = perkCost(o.p, l), m = match(MT.buf, o.w);
+    const o = MT.opts[i], l = lv(o.p.id), full = l >= o.p.max, c = perkCost(o.p, l);
+    const mOk = o.ws.some(w => match(MT.buf, w).ok), dBuf = match(MT.buf, o.w).ok ? MT.buf : '';
     el.querySelector('.lv').innerHTML = Array.from({ length: o.p.max }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('');
     el.querySelector('.pr').textContent = full ? 'เต็มแล้ว ✓' : `💎 ${c}`;
-    el.querySelector('.w').innerHTML = wordHTML(o.w, full ? '' : MT.buf);
+    el.querySelector('.w').innerHTML = wordHTML(o.w, full ? '' : dBuf);
     el.classList.toggle('max', full); el.classList.toggle('poor', !full && META.shards < c);
-    el.classList.toggle('off', (MT.buf !== '' && !m.ok) || full);
-    el.classList.toggle('lock', MT.buf !== '' && m.ok && !full);
+    el.classList.toggle('off', (MT.buf !== '' && !mOk) || full);
+    el.classList.toggle('lock', MT.buf !== '' && mOk && !full);
   });
   [['exit', MT.exit], ['reset', MT.reset]].forEach(([a, o]) => {
-    const ex = $(`#metaAct [data-a=${a}]`), m = match(MT.buf, o.w);
-    ex.querySelector('.w').innerHTML = wordHTML(o.w, MT.buf);
-    ex.classList.toggle('off', MT.buf !== '' && !m.ok); ex.classList.toggle('lock', MT.buf !== '' && m.ok);
+    const ex = $(`#metaAct [data-a=${a}]`), mOk = o.ws.some(w => match(MT.buf, w).ok);
+    ex.querySelector('.w').innerHTML = wordHTML(o.w, match(MT.buf, o.w).ok ? MT.buf : '');
+    ex.classList.toggle('off', MT.buf !== '' && !mOk); ex.classList.toggle('lock', MT.buf !== '' && mOk);
   });
   const armed = MT.armed && performance.now() - MT.armed < 5000;
   $('#metaAct [data-a=reset]').classList.toggle('armed', !!armed);
@@ -5083,11 +5151,11 @@ function renderMeta() {
 }
 function metaInput() {
   const v = kb.value.replace(/[`~_\s]/g, '');
-  const ok = metaOpen().filter(o => match(v, o.w).ok);
+  const ok = metaOpen().filter(o => o.ws.some(w => match(v, w).ok));
   if (v === '' || ok.length) {
     if ([...v].length > [...MT.buf].length) SFX.tick();
     MT.buf = v; kb.value = v;
-    const done = ok.find(o => match(v, o.w).full);
+    const done = ok.find(o => o.ws.some(w => match(v, w).full));
     if (done) metaDo(done); else renderMeta();
     return;
   }
@@ -5099,8 +5167,8 @@ function metaDo(o) {
   if (o === MT.exit) {
     $('#metaScr').hidden = true; phase = MT.back;
     (phase === 'result' ? $('#resultScr') : $('#startScr')).hidden = false;
-    if (phase === 'result') $('#resGain').innerHTML += ` → เหลือ <span class="shard">${META.shards} 💎</span>`;
-    renderMetaBar(); kb.focus(); return;
+    if (phase === 'result') { const rg = $('#resGain'); rg.innerHTML = (rg.dataset.base || rg.innerHTML) + ` → เหลือ <span class="shard">${META.shards} 💎</span>`; }
+    renderMetaBar(); blurKB(); focusKB(); return;
   }
   if (o === MT.reset) {
     if (!MT.armed || performance.now() - MT.armed > 5000) {
@@ -5184,7 +5252,7 @@ function menuGo() {
 function showHelp(on) {
   HELP = on; MENU_BUF = ''; kb.value = '';
   $('#startScr').classList.toggle('helpOn', on); $('#helpBox').hidden = !on;
-  renderMenu(); kb.focus();
+  renderMenu(); blurKB(); focusKB();
 }
 // ไอรินบนหน้าเมนู: ยืนหายใจ ฟันเป็นระยะ ทุกรอบที่ 3 โพสท่าชนะ
 const HERO = { st: 'idle', t: 0, n: 0, last: 0, cv: $('#heroCv') };
@@ -5541,7 +5609,7 @@ function pvCountdown() {
     if (!PV.conn) { PV.forfeit = true; S.running = true; return endFight(true); }
     banner('ดวล!', 'คำแรง 🔥 = ท่าหนัก · ศัตรูปล่อยท่าหนัก ให้พิมพ์คำกัน');
     tone(880, 0.25, 'square', 0.12);
-    S.running = true; phase = 'fight'; loadUltFrames(); S.stats.start = performance.now(); setKb(''); focusKB(true);
+    S.running = true; phase = 'fight'; loadUltFrames(); S.activeTime = 0; S.stats.start = performance.now(); setKb(''); focusKB(true);
   }, 2700);
 }
 function startPvpFight() {
@@ -5556,7 +5624,7 @@ function startPvpFight() {
   S.enemy.t = Infinity;
   $('#wave').textContent = '⚔ PvP · ' + MODE_TXT[cfg.mode];
   $('#bottom .hint').innerHTML = '<kbd>Tab</kbd> ท่าไม้ตาย · 🔥 คำแรง = ท่าหนักให้คู่แข่งกัน · ไม่มีหยุดเกม';
-  $('#eTag').textContent = 'PvP';
+  setText($('#eTag'), 'PvP');
   renderWords();
 }
 function pvEnd(win) {
@@ -5571,10 +5639,10 @@ function pvEnd(win) {
   setTimeout(() => pvResult(win), 1800);
 }
 function pvResult(win) {
-  const st = S.stats, min = Math.max(1 / 60, (st.end - st.start) / 60000);
+  const st = S.stats, dur = S.activeTime || Math.max(0, (st.end - st.start) / 1000), min = Math.max(1 / 60, dur / 60);
   const draw = PV.meKO && PV.oppKO;
   const wpm = Math.round(st.correct / 5 / min), acc = st.correct + st.errors ? st.correct / (st.correct + st.errors) * 100 : 100;
-  const secs = Math.round((st.end - st.start) / 1000);
+  const secs = Math.round(dur);
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   PV.last = {
     title: draw ? 'เสมอ!' : win ? 'ชนะการดวล!' : 'แพ้การดวล...',
@@ -5660,8 +5728,9 @@ function showEndlessResult() {
     stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลาในไฟต์') + stat(`${R.earned}`, 'เหรียญที่หาได้');
   const parts = runShards(false), gain = parts.reduce((a, p) => a + p[1], 0);
   META.shards += gain; META.total += gain; META.endless = Math.max(prev, R.cleared); saveMeta();
-  $('#resGain').innerHTML = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักด่านก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
+  const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักด่านก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
     (R.revived ? ' · 🪽 ใช้ขนนกฟีนิกซ์แล้ว' : '');
+  rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
   $('#resUps').innerHTML = (R.ups.length ? R.ups.map(esc).join(' · ') : '—') + (R.bought.length ? `<br>ซื้อจากร้าน: ${R.bought.map(esc).join(' · ')}` : '');
   const langs = cfg.mode === 'bi' ? ['th', 'en'] : [cfg.mode];
   $('#resKb').innerHTML = langs.map(l => heatmap(l === 'th' ? KB_TH : KB_EN, st.miss)).join('<div style="height:10px"></div>');
@@ -5669,7 +5738,7 @@ function showEndlessResult() {
   $('#resTop').innerHTML = top.length ? 'พลาดบ่อยที่สุด: ' + top.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ') : 'ไม่พลาดเลย เยี่ยมมาก! 🎉';
   $('#againBtn').innerHTML = '🔄 เล่น Endless ใหม่ <kbd>Enter</kbd>';
   $('#resultScr').hidden = false;
-  kb.value = ''; MENU_BUF = ''; kb.focus();
+  kb.value = ''; MENU_BUF = ''; blurKB(); focusKB();
 }
 $('#endlessBtn').onclick = startEndless;
 
@@ -5702,7 +5771,7 @@ function startPractice() {
   FOE = ENEMIES[0];
   startFight();
   S.ult = 0; S.shields = 0;
-  $('#wave').textContent = '🎓 โหมดฝึกซ้อม'; $('#eTag').textContent = 'ฝึก';
+  $('#wave').textContent = '🎓 โหมดฝึกซ้อม'; setText($('#eTag'), 'ฝึก');
   S.tut = { i: -1, id: '', n: 0, enemyOn: false, busy: false };
   $('#legend').hidden = true; $('#coach').hidden = false;
   tutNext();
@@ -5847,7 +5916,7 @@ function endTour() {
   tourRestore(); S.tour = false; tourSnap = null;
   $('#tourBlock').hidden = $('#tourHole').hidden = $('#tourTip').hidden = true;
   lsSet(TOUR_KEY, '1');
-  if (!S.stats.correct && !S.stats.words && !S.stats.errors) S.stats.start = performance.now();   // ไม่นับเวลาที่อ่านคำแนะนำ
+  if (!S.stats.correct && !S.stats.words && !S.stats.errors) { S.activeTime = 0; S.stats.start = performance.now(); }   // ไม่นับเวลาที่อ่านคำแนะนำ
   renderWords(); focusKB(true);
 }
 $('#tourNext').onclick = () => tourGo(1);
@@ -5900,6 +5969,7 @@ document.querySelectorAll('.opts').forEach(g => g.addEventListener('click', e =>
   const b = e.target.closest('.opt'); if (!b) return;
   g.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
   cfg[g.dataset.group] = b.dataset.v;
+  saveCfg();
 }));
 $('#continueBtn').onclick = continueRun;
 $('#startBtn').onclick = startGame;
@@ -5917,7 +5987,7 @@ $('#pvpBtn').onclick = () => showPvp();
 $('#helpBtn').onclick = () => showHelp(true); $('#helpClose').onclick = () => showHelp(false);
 $('#metaBtn1').onclick = showMeta; $('#metaBtn2').onclick = showMeta;
 document.querySelector('[data-group=mode]').addEventListener('click', () => { MENU_BUF = ''; kb.value = ''; renderMetaBar(); });
-renderMetaBar(); focusKB();
+syncCfgUI(); renderMetaBar(); focusKB();
 
 R = newRun(); FOE = ENEMIES[0];
 FIG.E.id = FOE.sprite;
