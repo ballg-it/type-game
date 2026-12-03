@@ -9,12 +9,10 @@ if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
 const profDir = path.join(os.tmpdir(), 'typegame-feat-cdp-' + Date.now());
 fs.mkdirSync(profDir, { recursive: true });
 
-const CH = process.env.CHROME || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : 'C:/Program Files/Google/Chrome/Application/chrome.exe');
+const { findChrome, chromeArgs } = require('./_cdp');
+const CH = findChrome();
 const port = 9340 + Math.floor(Math.random() * 50);
-const proc = spawn(CH, [
-  '--headless=new', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files',
-  `--remote-debugging-port=${port}`, `--user-data-dir=${profDir}`, '--window-size=1280,800', 'about:blank'
-], { stdio: 'ignore' });
+const proc = spawn(CH, chromeArgs(port, profDir), { stdio: 'ignore' });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;

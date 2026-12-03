@@ -83,7 +83,8 @@ def small():
 
 
 def gif(out):
-    src = (ROOT / 'index.html').read_text(encoding='utf-8')
+    js = ROOT / 'js' / 'game.js'
+    src = (js if js.exists() else ROOT / 'index.html').read_text(encoding='utf-8')
     seq = [(int(a), int(f)) for a, f in re.findall(r"\{\s*at:\s*(\d+),\s*f:\s*(\d+)", src.split('const ULT_SEQ')[1].split('];')[0])]
     end = int(re.search(r'ULT_END_MS\s*=\s*(\d+)', src).group(1))
     fs = frames()

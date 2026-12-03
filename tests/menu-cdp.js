@@ -4,10 +4,10 @@
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 const SP = path.join(require('os').tmpdir(), 'typegame-cdp'); fs.mkdirSync(path.join(SP, 'shots'), { recursive: true });
-const CH = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { findChrome, chromeArgs } = require('./_cdp');
+const CH = findChrome();
 const port = 9333;
-const proc = spawn(CH, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--remote-debugging-port=${port}`,
-  `--user-data-dir=${SP}/shots/prof3`, '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CH, chromeArgs(port, `${SP}/shots/prof3`), { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   let tabs;

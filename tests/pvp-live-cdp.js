@@ -3,12 +3,13 @@
 // Usage: node tests/pvp-live-cdp.js [url=https://ballg-it.github.io/type-game/]   (or file:///D:/1234/index.html)
 const { spawn } = require('child_process'); const os = require('os'), path = require('path'), fs = require('fs');
 const URL = process.argv[2] || 'https://ballg-it.github.io/type-game/';
-const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { findChrome, chromeArgs } = require('./_cdp');
+const CH = findChrome();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const procs = [];
 async function open(port, mode) {
   const prof = path.join(os.tmpdir(), 'tg-pvp-' + port + '-' + Date.now()); fs.mkdirSync(prof, { recursive: true });
-  procs.push(spawn(CH, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' }));
+  procs.push(spawn(CH, chromeArgs(port, prof), { stdio: 'ignore' }));
   let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); break; } catch { await sleep(200); } }
   const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let id = 0; const pend = {}, errs = [];

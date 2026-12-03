@@ -5,10 +5,10 @@ const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const OUT = path.resolve(process.argv[2] || 'ult-capture.gif');
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ultcap-'));
-const CH = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { findChrome, chromeArgs } = require('../tests/_cdp');
+const CH = findChrome();
 const port = 9341;
-const proc = spawn(CH, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--remote-debugging-port=${port}`,
-  `--user-data-dir=${DIR}/prof`, '--window-size=960,640', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CH, chromeArgs(port, `${DIR}/prof`, '960,640'), { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   let tabs;

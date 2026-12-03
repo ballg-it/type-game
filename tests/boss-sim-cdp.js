@@ -6,10 +6,11 @@
 // env PAGE = page file to load (default ../index.html), e.g. an older copy to compare
 const { spawn } = require('child_process'); const os = require('os'), path = require('path'), fs = require('fs');
 const [mode = 'th', cps = '3', err = '0.05', trials = '2', bossArg = 'queen,mirror,phantom,jester,twins'] = process.argv.slice(2);
-const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { findChrome, chromeArgs } = require('./_cdp');
+const CH = findChrome();
 const port = 9480 + Math.floor(Math.random() * 15);
 const prof = path.join(os.tmpdir(), 'tg-boss-' + Date.now());
-const proc = spawn(CH, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CH, chromeArgs(port, prof), { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const BOT = `
 window.__bot = (cps, errP, strat) => {

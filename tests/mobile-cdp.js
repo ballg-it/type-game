@@ -4,10 +4,10 @@ const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2] || path.join(require('os').tmpdir(), 'typegame-mobile'); fs.mkdirSync(OUT, { recursive: true });
 const [W, H] = (process.argv[3] || '390x844').split('x').map(Number);
-const CH = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { findChrome, chromeArgs } = require('./_cdp');
+const CH = findChrome();
 const port = 9351;
-const proc = spawn(CH, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--remote-debugging-port=${port}`,
-  `--user-data-dir=${OUT}/prof`, 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CH, chromeArgs(port, `${OUT}/prof`, null), { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   let tabs;

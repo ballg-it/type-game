@@ -1,8 +1,9 @@
 // Parry rules: pre-typing the defense word and finishing in the gold window = block only; starting to type inside
 // the gold window and finishing in time = counter; starting in gold but too slow = hit. Usage: node tests/parry-cdp.js
 const { spawn } = require('child_process'); const os=require('os'),path=require('path'),fs=require('fs');
+const { findChrome, chromeArgs } = require('./_cdp');
 const port=9511, prof=path.join(os.tmpdir(),'tg-parry-'+Date.now());
-const proc=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--allow-file-access-from-files',`--remote-debugging-port=${port}`,`--user-data-dir=${prof}`,'--window-size=1280,800','about:blank'],{stdio:'ignore'});
+const proc=spawn(findChrome(),chromeArgs(port,prof),{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{let tabs;for(let i=0;i<50;i++){try{tabs=await(await fetch(`http://127.0.0.1:${port}/json`)).json();break}catch{await sleep(200)}}
 const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const pend={},errs=[];
