@@ -605,6 +605,11 @@ function nextLine() {
   ST.i++; ST.buf = ''; kb.value = '';
   const L = ST.lines[ST.i];
   if (!L) return endStory();
+  const h = typeof currentHero === 'function' ? currentHero() : null;
+  if (h && h.id !== 'airin') {   // บทเขียนชื่อไอรินไว้ตรงๆ: เล่นตัวอื่นก็แทนชื่อในบทและตัวเลือก
+    if (typeof L.t === 'string') L.t = L.t.replaceAll('ไอริน', h.name);
+    if (L.choice) L.choice.forEach(c => { if (typeof c.desc === 'string') c.desc = c.desc.replaceAll('ไอริน', h.name); });
+  }
   ST.shown = 0; ST.full = !L.t;
   if ('mood' in L) ST.mood = L.mood;
   if ('bg' in L) ST.bg = L.bg;
@@ -621,7 +626,6 @@ function nextLine() {
   if (L.sfx === 'ult') SFX.ultStart();
   else if (L.sfx === 'warn') SFX.warn();
   else if (L.sfx === 'counter') SFX.counter();
-  const h = typeof currentHero === 'function' ? currentHero() : null;
   const [name, col] = L.who === 'me' && h ? [h.speaker, h.accent] : (SPEAKER[L.who] || [FOE.icon + ' ' + FOE.name, '#f0abfc']);
   const stEl = $('#story'), who = $('#story .who'), port = $('#storyPort');
   who.textContent = name; who.style.color = col;
