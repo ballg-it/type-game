@@ -473,6 +473,8 @@ const BGM = (() => {
 function renderAudioBtns() {
   document.getElementById('mute').textContent = muted ? '🔇' : '🔊';
   document.getElementById('mute').classList.toggle('off', muted);
+  const uv = document.getElementById('ucVideo');
+  if (uv) uv.muted = !!muted;
   const b = document.getElementById('bgmBtn');
   if (b) {
     b.textContent = '🎵';

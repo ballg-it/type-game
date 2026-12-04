@@ -621,11 +621,12 @@ function nextLine() {
   if (L.sfx === 'ult') SFX.ultStart();
   else if (L.sfx === 'warn') SFX.warn();
   else if (L.sfx === 'counter') SFX.counter();
-  const [name, col] = SPEAKER[L.who] || [FOE.icon + ' ' + FOE.name, '#f0abfc'];
+  const h = typeof currentHero === 'function' ? currentHero() : null;
+  const [name, col] = L.who === 'me' && h ? [h.speaker, h.accent] : (SPEAKER[L.who] || [FOE.icon + ' ' + FOE.name, '#f0abfc']);
   const stEl = $('#story'), who = $('#story .who'), port = $('#storyPort');
   who.textContent = name; who.style.color = col;
   stEl.style.setProperty('--sc', col);
-  const pId = L.who === 'me' ? 'airin' : (L.who !== 'robo' && L.who !== 'nar' ? (L.who || FOE.sprite) : '');
+  const pId = L.who === 'me' ? (h ? h.id : 'airin') : (L.who !== 'robo' && L.who !== 'nar' ? (L.who || FOE.sprite) : '');
   if (pId === 'overlord') {
     port.hidden = false;
     port.innerHTML = `<img src="${OVERLORD_PORT}" alt="">`;
@@ -910,20 +911,61 @@ function blurKB() {
   if (IS_TOUCH && document.activeElement === kb) kb.blur();
   syncKbBtn();
 }
+const HEROES = {
+  airin: {
+    id: 'airin', name: 'ไอริน', speaker: '⚡ ไอริน', accent: '#67e8f9',
+    titleArt: 'art/title-airin.png', portrait: 'art/portraits/airin.png',
+    perk: '', ultMode: 'frames', ultTag: '✦ ULTIMATE BURST ✦',
+    ultNames: ['คมดาบอักษรผ่าฟากฟ้า', 'เพลงดาบแสงนีออน', 'พายุคีย์บอร์ดทลายฟ้า'],
+    mod: {}
+  },
+  phimphon: {
+    id: 'phimphon', name: 'พิมพ์พร', speaker: '☀️ พิมพ์พร', accent: '#fbbf24',
+    titleArt: 'art/title-phimphon.png', portrait: 'art/portraits/phimphon.png',
+    perk: '☀️ พิมพ์พร · คำแรง (🔥) +25% · เกจอัลติไว +20%',
+    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4', ultTag: '✦ SOLAR OVERLOAD ✦',
+    ultTitleAt: 1.9, ultImpactAt: 7.05,
+    ultNames: ['สุริยันถล่มเมือง', 'ดวงอาทิตย์เทียมโอเวอร์โหลด', 'มหาอัคคีสุริยะ'],
+    mod: { heavy: 1.25, ultGain: 1.2 }
+  }
+};
 const CFG_KEY = 'typegame.cfg.v1';
-const cfg = { mode: 'th', diff: 'normal', ultCine: 'full' };
+const cfg = { mode: 'th', diff: 'normal', ultCine: 'full', hero: 'airin' };
 try {
   const sc = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
   if (sc) {
     if (sc.mode === 'th' || sc.mode === 'en' || sc.mode === 'bi') cfg.mode = sc.mode;
     if (DIFF[sc.diff]) cfg.diff = sc.diff;
     if (sc.ultCine === 'full' || sc.ultCine === 'skip') cfg.ultCine = sc.ultCine;
+    if (HEROES[sc.hero]) cfg.hero = sc.hero;
   }
 } catch (e) {}
-function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify({ mode: cfg.mode, diff: cfg.diff, ultCine: cfg.ultCine })); } catch (e) {} }
+function heroId() { return (R && R.hero && HEROES[R.hero]) ? R.hero : (HEROES[cfg.hero] ? cfg.hero : 'airin'); }
+function currentHero() { return HEROES[heroId()]; }
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify({ mode: cfg.mode, diff: cfg.diff, ultCine: cfg.ultCine, hero: cfg.hero })); } catch (e) {} }
+function applyHeroUI() {
+  const h = HEROES[cfg.hero] || HEROES.airin;
+  const active = currentHero();
+  const isSolar = active.id === 'phimphon';
+  document.body.classList.toggle('hero-phimphon', isSolar);
+  const scr = $('#startScr');
+  if (scr) scr.classList.toggle('hero-phimphon', h.id === 'phimphon');
+  const pn = $('#pName');
+  if (pn) pn.textContent = active.name;
+  const perk = $('#heroPerk');
+  if (perk) { perk.textContent = h.perk || ''; perk.hidden = !h.perk; }
+  const ha = $('#heroArt');
+  if (ha && ha.dataset.hero !== h.id) {
+    ha.dataset.hero = h.id;
+    ha.src = h.titleArt;
+  }
+  if (typeof FIG !== 'undefined' && FIG.P) { FIG.P.id = active.id; lastStageF = -1; }
+}
 function syncCfgUI() {
   document.querySelectorAll('[data-group=mode] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.mode));
   document.querySelectorAll('[data-group=diff] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.diff));
+  document.querySelectorAll('[data-group=hero] .opt').forEach(o => o.classList.toggle('sel', o.dataset.v === cfg.hero));
+  applyHeroUI();
   const skip = cfg.ultCine === 'skip';
   const ub = $('#ultModeBtn');
   if (ub) { ub.classList.toggle('skip', skip); setText(ub, skip ? '⚡ คัตซีน: ย่อ' : '🎬 คัตซีน: เต็ม'); }
@@ -972,12 +1014,15 @@ function runShards(win) {
   return parts.filter(p => p[1] > 0);
 }
 function newRun() {
+  const h = HEROES[cfg.hero] || HEROES.airin;
+  const mod = Object.assign({ atk: 1, heavy: 1, elemMult: 1.5, forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
+    ultGain: 1, stamCost: 1, leech: 0, comboCap: 20, letters: {} }, h.mod || {});
   return {
+    hero: h.id,
     php: 100 + lv('hp') * 10, pmax: 100 + lv('hp') * 10, shields: 0, coins: lv('coin') * 15, earned: 0, bought: [],
     revive: lv('revive'), revived: false, map: null, at: null, trail: [], cleared: 0, ups: [], taken: {}, time: 0, maxCombo: 0,
     endlessMod: null, midStorySeen: false, finalBoss: false,
-    mod: { atk: 1, heavy: 1, elemMult: 1.5, forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
-           ultGain: 1, stamCost: 1, leech: 0, comboCap: 20, letters: {} },
+    mod,
     stats: { correct: 0, errors: 0, words: 0, blocks: 0, counters: 0, miss: {} }
   };
 }
@@ -1402,13 +1447,25 @@ function ultLoadPump() {
   if (ULT_LOAD.urgent || ULT_LOAD.next >= ULT_IMGS.length) return;
   whenIdle(() => ultLoadBatch(ULT_BATCH).then(ultLoadPump), 3000);
 }
+function preloadUltVideo(h) {
+  const v = $('#ucVideo');
+  if (!v || !h || !h.ultVideo || v.dataset.src === h.ultVideo) return;
+  v.dataset.src = h.ultVideo;
+  v.preload = 'auto';
+  v.src = h.ultVideo;
+  v.load();
+}
 function loadUltFrames() {   // เรียกตอนเริ่มไฟต์: เริ่มทยอยโหลด (ครั้งเดียว; ข้ามถ้าตั้งคัตซีนแบบย่อ)
+  const h = currentHero();
+  if (h.ultMode === 'video') { if (cfg.ultCine !== 'skip') preloadUltVideo(h); return; }
   if (ULT_LOAD.started || cfg.ultCine === 'skip') return;
   ULT_LOAD.started = true;
   const go = () => whenIdle(() => ultLoadBatch(ULT_EARLY).then(ultLoadPump), 1500);
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }
 function loadUltFramesNow() {   // ท่าไม้ตายใกล้เล่น: ยิงเฟรมที่เหลือทั้งหมดทันที
+  const h = currentHero();
+  if (h.ultMode === 'video') { preloadUltVideo(h); return; }
   ULT_LOAD.started = ULT_LOAD.urgent = true;
   ultLoadBatch(ULT_IMGS.length);
 }
@@ -1619,8 +1676,10 @@ function playUltCutscene(dmg, onImpact) {
   }
   loadUltFramesNow();
   cancelUltCine();
-  const el = $('#ultCine');
-  $('#ucName').textContent = pick(ULT_NAMES);
+  const h = currentHero();
+  const el = $('#ultCine'), uv = $('#ucVideo'), ufr = $('#ucFrames');
+  $('#ultCine .uc-tag').textContent = h.ultTag || '✦ ULTIMATE BURST ✦';
+  $('#ucName').textContent = pick(h.ultNames || ULT_NAMES);
   $('#ucDmg').textContent = '💥 -' + dmg;
   $('#ucTitle').className = 'uc-title';
   $('#ucDmg').className = 'uc-dmg';
@@ -1632,9 +1691,53 @@ function playUltCutscene(dmg, onImpact) {
   clearUltSlots();
   if (S) S.ultCine = true;
   el.hidden = false;
-  el.className = '';
+  el.className = h.id === 'phimphon' ? 'solar' : '';
   const timers = [];
-  ULT_CINE = { timers, onImpact, done: false, frame: 1, prev: -1, slot: 1 };
+  if (h.ultMode === 'video' && uv) {
+    ufr.hidden = true;
+    uv.hidden = false;
+    if (uv.dataset.src !== h.ultVideo) { uv.dataset.src = h.ultVideo; uv.src = h.ultVideo; }
+    uv.muted = !!muted;
+    try { uv.currentTime = 0; } catch (e) {}
+    const cur = { timers, onImpact, done: false, mode: 'video', frame: 1, prev: -1, slot: 1, raf: 0, titleOn: false, dmgOn: false };
+    ULT_CINE = cur;
+    updatePauseBtn();
+    const syncVideo = () => {
+      if (!ULT_CINE || ULT_CINE !== cur || cur.done) return;
+      const t = uv.currentTime || 0, dur = uv.duration || 11.4;
+      cur.frame = Math.max(1, Math.min(100, Math.round((t / dur) * 100)));
+      if (!cur.titleOn && t >= (h.ultTitleAt || 1.9)) {
+        cur.titleOn = true;
+        $('#ucTitle').classList.add('show');
+      }
+      if (!cur.dmgOn && t >= (h.ultImpactAt || 7.05)) {
+        cur.dmgOn = true;
+        const st = $('#ucStage');
+        st.classList.remove('shk1', 'shk2'); void st.offsetWidth; st.classList.add('shk2');
+        const fl = $('#ucFlash'); fl.className = 'uc-flash'; void fl.offsetWidth; fl.classList.add('f2');
+        const rg = $('#ucRing'); rg.className = 'uc-ring'; void rg.offsetWidth; rg.classList.add('uc-go');
+        $('#ucDmg').classList.add('show');
+      }
+      cur.raf = requestAnimationFrame(syncVideo);
+    };
+    uv.onended = () => { if (ULT_CINE === cur) finishUltCine(); };
+    uv.onerror = () => { if (ULT_CINE === cur) finishUltCine(); };
+    const p = uv.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (ULT_CINE !== cur || cur.done) return;
+        uv.muted = true;
+        const p2 = uv.play();
+        if (p2 && typeof p2.catch === 'function') p2.catch(() => { if (ULT_CINE === cur) finishUltCine(); });
+      });
+    }
+    cur.raf = requestAnimationFrame(syncVideo);
+    timers.push(setTimeout(() => { if (ULT_CINE === cur) finishUltCine(); }, 14000));
+    return;
+  }
+  if (ufr) ufr.hidden = false;
+  if (uv) { try { uv.pause(); } catch (e) {} uv.hidden = true; uv.onended = uv.onerror = null; }
+  ULT_CINE = { timers, onImpact, done: false, mode: 'frames', frame: 1, prev: -1, slot: 1 };
   updatePauseBtn();
   for (const step of ULT_SEQ) {
     if (step.at === 0) applyUltStep(step);
@@ -1642,11 +1745,18 @@ function playUltCutscene(dmg, onImpact) {
   }
   timers.push(setTimeout(() => finishUltCine(), ULT_END_MS));
 }
+function stopUltVideo() {
+  const uv = $('#ucVideo'), ufr = $('#ucFrames');
+  if (uv) { try { uv.pause(); } catch (e) {} uv.onended = uv.onerror = null; uv.hidden = true; }
+  if (ufr) ufr.hidden = false;
+}
 function finishUltCine() {
   if (!ULT_CINE || ULT_CINE.done) return;
   const cur = ULT_CINE;
   cur.done = true;
   cur.timers.forEach(clearTimeout);
+  if (cur.raf) cancelAnimationFrame(cur.raf);
+  stopUltVideo();
   ULT_CINE = null;
   const el = $('#ultCine');
   el.classList.add('out');
@@ -1659,6 +1769,8 @@ function finishUltCine() {
 function cancelUltCine() {
   if (!ULT_CINE) return;
   ULT_CINE.timers.forEach(clearTimeout);
+  if (ULT_CINE.raf) cancelAnimationFrame(ULT_CINE.raf);
+  stopUltVideo();
   ULT_CINE = null;
   const el = $('#ultCine');
   el.hidden = true; el.className = '';
@@ -1973,7 +2085,7 @@ function saveRunSnapshot(stageOverride) {
     : CH && CH.map ? 'map' : (R.at && R.at.t === 'rest' ? 'rest' : R.at && R.at.t === 'event' ? 'event' : 'map'));
   const snap = {
     v: 1, kind: R.endless ? 'endless' : 'story', stage,
-    mode: cfg.mode, diff: cfg.diff,
+    mode: cfg.mode, diff: cfg.diff, hero: R.hero || cfg.hero,
     R: {
       php: Math.ceil(phase === 'fight' && S ? S.php : R.php),
       pmax: R.pmax, coins: R.coins, earned: R.earned,
@@ -2039,9 +2151,12 @@ function continueRun() {
   cleanupActiveState();
   cfg.mode = snap.mode || cfg.mode;
   cfg.diff = DIFF[snap.diff] ? snap.diff : cfg.diff;
+  if (HEROES[snap.hero]) cfg.hero = snap.hero;
   syncCfgUI();
   const sr = snap.R;
   R = newRun();
+  if (HEROES[snap.hero]) R.hero = snap.hero;
+  applyHeroUI();
   Object.assign(R, {
     php: sr.php, pmax: sr.pmax, coins: sr.coins, earned: sr.earned, shields: sr.shields,
     revive: sr.revive, revived: !!sr.revived, cleared: sr.cleared, time: sr.time,
@@ -2515,7 +2630,8 @@ function chDo(o) {
 function startFight(restore) {
   ST = null; hideCineUI(); PAUSED = false;
   S = freshState();
-  FIG.P.x = 96; FIG.E.id = FOE.sprite; FIG.E.x = 228; play(FIG.P, 'idle'); play(FIG.E, 'idle');
+  applyHeroUI();
+  FIG.P.id = heroId(); FIG.P.x = 96; FIG.E.id = FOE.sprite; FIG.E.x = 228; play(FIG.P, 'idle'); play(FIG.E, 'idle');
   if (restore) {
     S.php = Math.max(1, Math.min(S.pmax, restore.php));
     if (restore.emax) S.emax = restore.emax;
@@ -3006,16 +3122,19 @@ function showHelp(on) {
   renderMenu(); blurKB(); focusKB();
 }
 // ไอรินบนหน้าเมนู: ยืนหายใจ ฟันเป็นระยะ ทุกรอบที่ 3 โพสท่าชนะ
-const HERO = { st: 'idle', t: 0, n: 0, last: 0, cv: $('#heroCv') };
+const HERO = { id: 'airin', st: 'idle', t: 0, n: 0, last: 0, cv: $('#heroCv') };
 function heroLoop(now) {
   requestAnimationFrame(heroLoop);
-  if ($('#startScr').hidden || $('#startScr').classList.contains('art') || HELP || !airinArtOn || now - HERO.last < 33) return;
+  HERO.id = cfg.hero || 'airin';
+  const hs = heroArtSet(HERO.id);
+  if ($('#startScr').hidden || $('#startScr').classList.contains('art') || HELP || !hs.on || now - HERO.last < 33) return;
   const dt = Math.min(.1, (now - (HERO.last || now)) / 1000); HERO.last = now;
   HERO.t += dt;
   if (HERO.st === 'idle' && HERO.t > 3.4) { HERO.n++; HERO.st = HERO.n % 3 ? 'attack' : 'win'; HERO.t = 0; }
   else if (HERO.st === 'attack' && HERO.t > .6) { HERO.st = 'idle'; HERO.t = 0; }
   else if (HERO.st === 'win' && HERO.t > 2.4) { HERO.st = 'idle'; HERO.t = 0; }
-  const im = AIRIN_ART[airinFrame(HERO)], c = HERO.cv, x = c.getContext('2d');
+  const im = hs.art[airinFrame(HERO)], c = HERO.cv, x = c.getContext('2d');
+  if (!im || !im.naturalWidth) return;
   if (c.width !== im.naturalWidth) { c.width = im.naturalWidth; c.height = im.naturalHeight; }
   x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
 }
@@ -3030,10 +3149,12 @@ document.querySelectorAll('#menuList .mi').forEach(el => el.addEventListener('mo
   const art = new Image();
   art.onload = () => { $('#titleArt').style.backgroundImage = `url(${art.src})`; $('#titleArt').classList.add('on'); };
   art.src = 'art/title-bg.jpg';
-  // AI-painted Airin key art (art/title-airin.png, keyed by tools/key_art.py); pixel frames stay as the fallback
+  // AI-painted hero key art (art/title-airin.png or art/title-phimphon.png); pixel frames stay as the fallback
   const hero = $('#heroArt');
+  const h0 = HEROES[cfg.hero] || HEROES.airin;
   hero.onload = () => $('#startScr').classList.add('art');
-  hero.src = 'art/title-airin.png';
+  hero.dataset.hero = h0.id;
+  hero.src = h0.titleArt;
   const G = 'กขคงจดตนบมยรลวศสหอฮAQWERTYZ'.match(/./gu);
   $('#tsFx').innerHTML = Array.from({ length: 14 }, (_, i) =>
     `<span style="left:${(i * 37 + 7) % 100}%;font-size:${14 + (i * 7) % 18}px;animation-duration:${9 + (i * 5) % 9}s;animation-delay:-${(i * 3.1) % 14}s">${G[(i * 5) % G.length]}</span>`).join('');
@@ -3321,6 +3442,8 @@ function toMenu() {
   if (HELP) showHelp(false);
   cleanupActiveState();
   phase = 'menu'; MENU_BUF = ''; kb.value = '';
+  if (R) R.hero = cfg.hero;
+  applyHeroUI();
   $('#startScr').hidden = false;
   MSEL = 0;
   renderMetaBar(); renderMenu(); updatePauseBtn(); blurKB(); focusKB();
@@ -3475,6 +3598,10 @@ document.querySelectorAll('.opts').forEach(g => g.addEventListener('click', e =>
   g.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
   cfg[g.dataset.group] = b.dataset.v;
   saveCfg();
+  if (g.dataset.group === 'hero') {
+    if (R && phase === 'menu') R.hero = cfg.hero;
+    applyHeroUI();
+  }
 }));
 $('#continueBtn').onclick = continueRun;
 $('#startBtn').onclick = startGame;

@@ -394,6 +394,13 @@ body.cine #game{background:#000}
 .uc-img.prev{opacity:1;z-index:0;transition:none}
 .uc-img:not(.on){transition:none}  /* เฟรมที่หลุดจาก prev ต้องหายทันที — ไม่งั้นมันค่อยๆ จาง (z-index 1) ทับเฟรม prev = ภาพผีเฟรมเก่าแวบขึ้นมา */
 .uc-img.on{opacity:1;z-index:2}
+#ucVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;pointer-events:none;background:#04010c}
+#ucVideo[hidden]{display:none}
+#ultCine.solar .uc-bar.top{border-bottom-color:#fbbf24;box-shadow:0 4px 28px #fbbf2488}
+#ultCine.solar .uc-bar.bot{border-top-color:#f97316;box-shadow:0 -4px 28px #f9731688}
+#ultCine.solar .uc-title{background:linear-gradient(90deg,#1a0a02ee,#7c2d12dd 72%,transparent);border-left-color:#fbbf24;box-shadow:0 0 32px #f59e0b99}
+#ultCine.solar .uc-tag{color:#fde047;text-shadow:0 0 14px #f59e0b}
+#ultCine.solar .uc-name{color:#fef9c3;text-shadow:0 3px 0 #7c2d12,0 0 24px #f59e0b,0 0 10px #fde047}
 .uc-stage.cut .uc-img{transition:none}
 .uc-frames.cam-zoom{animation:ucZoom .26s ease-out forwards}
 .uc-frames.cam-zoom2{animation:ucZoom2 .2s ease-out forwards}
@@ -538,6 +545,14 @@ body.cine #game{background:#000}
 .mlist.err{animation:errShake .22s}
 .ts-hint{margin:6px 0 0 14px;font-size:12px;color:var(--muted)}
 .ts-hint kbd{margin-right:3px}
+#heroPerk{margin:6px 0 0 14px;display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:12.5px;font-weight:600;
+  background:#1f1103d9;border:1px solid #fbbf2488;color:#fde68a;box-shadow:0 0 14px #f59e0b44}
+#heroPerk[hidden]{display:none}
+#startScr.hero-phimphon #heroArt{filter:drop-shadow(0 0 28px #fbbf2488)}
+.seg[data-group=hero] .opt.sel[data-v=phimphon]{background:linear-gradient(135deg,#d97706,#ea580c);box-shadow:0 0 14px #fbbf2499}
+body.hero-phimphon .port.p i{background-image:url(../art/portraits/phimphon.png);background-size:cover;background-position:center}
+body.hero-phimphon.hud5 .port.p i{background-image:url(../art/portraits/phimphon.png)}
+body.hero-phimphon .port.p{border-color:#fbbf24!important;box-shadow:0 0 14px #f59e0b66,3px 3px 0 #0008!important}
 .ts-stats{position:absolute;top:14px;right:104px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:calc(60% - 88px);z-index:2}
 .ts-stats span{background:#0b0618cc;border:1px solid #c084fc66;border-radius:999px;padding:3px 12px;font-size:13px;color:var(--muted)}
 .ts-stats span b{color:var(--text);font-weight:600}

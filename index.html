@@ -30,7 +30,7 @@
   <div id="hud">
     <div class="port p pix" id="pPort"><i></i></div>
     <div class="hpbox p">
-      <div class="name"><b>นักพิมพ์</b><span id="pTag"></span><em class="num" id="phpNum">100 / 100</em></div>
+      <div class="name"><b id="pName">ไอริน</b><span id="pTag"></span><em class="num" id="phpNum">100 / 100</em></div>
       <div class="bar pix"><b class="lag" id="phpLag"></b><i id="phpBar"></i></div>
       <div class="stam" id="stamBox"><span class="lbl">STA</span><div class="bar pix"><i id="stBar"></i></div><span id="tired"></span></div>
     </div>
@@ -125,8 +125,12 @@
         <button class="mi" id="helpBtn" data-m="help"><span class="ar">▶</span><span class="nm">วิธีเล่น</span><span class="w"></span></button>
       </div>
       <div class="ts-hint"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> หรือพิมพ์คำสีม่วง</div>
+      <div id="heroPerk" hidden></div>
     </div>
     <div class="ts-bar">
+      <div class="seg opts" data-group="hero"><span class="sl">👤</span>
+        <button class="opt sel" data-v="airin">⚡ ไอริน</button><button class="opt" data-v="phimphon">☀️ พิมพ์พร</button>
+      </div>
       <div class="seg opts" data-group="mode"><span class="sl">🌐</span>
         <button class="opt sel" data-v="th">ไทย 🇹🇭</button><button class="opt" data-v="en">English 🇬🇧</button><button class="opt" data-v="bi">สองภาษา 🔀</button>
       </div>
@@ -275,6 +279,7 @@
     <div class="uc-bar top"></div>
     <div class="uc-stage" id="ucStage">
       <div class="uc-frames" id="ucFrames"></div>
+      <video id="ucVideo" playsinline preload="none" hidden></video>
       <div class="uc-focus"></div>
       <div class="uc-vig"></div>
       <div class="uc-scan"></div>

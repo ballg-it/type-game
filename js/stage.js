@@ -77,13 +77,49 @@ for (const n of AIRIN_FRAMES) {
   im.onload = () => { if (n === 'idle-1') airinArtOn = true; lastStageF = -1; };
   im.src = 'art/poses/airin-' + n + '.png'; AIRIN_ART[n] = im;
 }
+/* Painted Phimphon keyframes (art/poses/phimphon-*.png) + floating solar orb companion */
+const PHIMPHON_FRAMES = [
+  'idle-1', 'idle-2', 'idle-3',
+  'attack-1', 'attack-2', 'attack-3',
+  'block-1', 'block-2',
+  'hurt-1', 'hurt-2', 'hurt-3',
+  'charge-1', 'charge-2',
+  'ult-1', 'ult-2', 'ult-3',
+  'win-1', 'win-2', 'win-3'
+];
+const PHIMPHON_ANIM = {
+  idle:   { keys: [[0, 'idle-1'], [.35, 'idle-2'], [.6, 'idle-3'], [1.0, 'idle-2']], loop: 0, len: 1.3 },
+  attack: { keys: [[0, 'attack-1'], [.12, 'attack-2'], [.34, 'attack-3'], [.5, 'idle-1']] },
+  block:  { keys: [[0, 'block-1'], [.10, 'block-2']] },
+  hurt:   { keys: [[0, 'hurt-1'], [.12, 'hurt-2'], [.34, 'hurt-3']] },
+  charge: { keys: [[0, 'charge-1'], [.45, 'charge-2']], loop: 0, len: .9 },
+  ultHit: { keys: [[0, 'ult-1'], [.22, 'ult-2'], [.56, 'ult-3']] },
+  win:    { keys: [[0, 'win-1'], [.45, 'win-2'], [1.05, 'win-3']] },
+  ko:     { keys: [[0, 'hurt-2']] }
+};
+const PHIMPHON_ART = {}; let phimphonArtOn = false;
+const PHIMPHON_FIT = { cx: .363, foot: .974, head: .060, h: 118 };
+for (const n of PHIMPHON_FRAMES) {
+  const im = new Image();
+  im.onload = () => { if (n === 'idle-1') phimphonArtOn = true; lastStageF = -1; };
+  im.src = 'art/poses/phimphon-' + n + '.png'; PHIMPHON_ART[n] = im;
+}
+const PHIMPHON_ORB = new Image();
+PHIMPHON_ORB.onload = () => { lastStageF = -1; };
+PHIMPHON_ORB.src = 'art/phimphon-orb.png';
+function heroArtSet(id) {
+  return id === 'phimphon'
+    ? { on: phimphonArtOn, art: PHIMPHON_ART, anim: PHIMPHON_ANIM, fit: PHIMPHON_FIT, glow: '#f59e0b', shadow: 'rgba(251,191,36,0.20)', solar: true }
+    : { on: airinArtOn, art: AIRIN_ART, anim: AIRIN_ANIM, fit: AIRIN_FIT, glow: '#a855f7', shadow: 'rgba(168,85,247,0.16)', solar: false };
+}
 function airinFrame(A) {
-  let a = AIRIN_ANIM[A.st] || AIRIN_ANIM.idle, t = A.t;
-  if (gclock - airinUltAt < .9) { a = AIRIN_ANIM.ultHit; t = gclock - airinUltAt; }
-  else if (A.st === 'ult') a = AIRIN_ANIM.charge;   // typing the ultimate = gathering power
+  const hs = heroArtSet(A && A.id);
+  let a = hs.anim[A.st] || hs.anim.idle, t = A.t;
+  if (gclock - airinUltAt < .9) { a = hs.anim.ultHit; t = gclock - airinUltAt; }
+  else if (A.st === 'ult') a = hs.anim.charge;   // typing the ultimate = gathering power
   if (a.len && t > a.loop) t = a.loop + (t - a.loop) % (a.len - a.loop);
   let f = a.keys[0][1];
-  for (const [kt, kf] of a.keys) if (t >= kt && AIRIN_ART[kf].naturalWidth) f = kf;   // skip frames that failed to load
+  for (const [kt, kf] of a.keys) if (t >= kt && hs.art[kf] && hs.art[kf].naturalWidth) f = kf;   // skip frames that failed to load
   return f;
 }
 function drawGroundShadow(cx, footY, rx, lift = 0, tint = null) {
@@ -114,36 +150,40 @@ function drawGroundShadow(cx, footY, rx, lift = 0, tint = null) {
   sctx.restore();
 }
 function drawAirinArt(A, x2) {
-  let im = AIRIN_ART[airinFrame(A)];
-  if (!im || !im.naturalWidth) im = AIRIN_ART['idle-1'];
-  // keep her whole inside the part of the stage that is on screen (wide screens crop the top)
+  const hs = heroArtSet(A && A.id);
+  let im = hs.art[airinFrame(A)];
+  if (!im || !im.naturalWidth) im = hs.art['idle-1'];
+  if (!im || !im.naturalWidth) return;
+  // keep hero whole inside the part of the stage that is on screen (wide screens crop the top)
   const aw = arena.clientWidth || 640, ah = arena.clientHeight || 360, cover = aw / ah >= 1.5;
   const k = cover ? Math.max(aw / 640, ah / 360) : Math.min(aw / 640, ah / 360);
   const y0 = Math.max(0, 360 - ah / k), foot = GROUND * 2;
-  const ch = Math.min(AIRIN_FIT.h, foot - y0 - 8);
-  const h = ch / (AIRIN_FIT.foot - AIRIN_FIT.head), w = h * im.naturalWidth / im.naturalHeight;
+  const ch = Math.min(hs.fit.h, foot - y0 - 8);
+  const h = ch / (hs.fit.foot - hs.fit.head), w = h * im.naturalWidth / im.naturalHeight;
   // smooth body motion between frames (stage px): lunge on attack, leap on the ultimate
   const ease = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
   let dx = 0, dy = 0;
   if (A.st === 'attack') dx = 16 * (ease(A.t, .07, .2) - ease(A.t, .36, .52));
   const u = gclock - airinUltAt;
   if (u < .9) { dx = 34 * (ease(u, .06, .26) - ease(u, .5, .85)); dy = -26 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - .08) / .22))); }
-  drawGroundShadow(x2 + dx, foot + 1, Math.max(44, w * 0.27), -dy, 'rgba(168,85,247,0.16)');
-  const lx = Math.round(x2 + dx - w * AIRIN_FIT.cx), ly = Math.round(foot + 2 + dy - h * AIRIN_FIT.foot);
-  // keep nearest-neighbor crispness (sharpness/pop are baked into art/poses/airin-*.png); glow only on ult
+  drawGroundShadow(x2 + dx, foot + 1, Math.max(44, w * 0.27), -dy, hs.shadow);
+  const lx = Math.round(x2 + dx - w * hs.fit.cx), ly = Math.round(foot + 2 + dy - h * hs.fit.foot);
+  // keep nearest-neighbor crispness (sharpness/pop are baked into art/poses/*.png); glow only on ult
   sctx.imageSmoothingEnabled = false;
   sctx.save();
-  if (A.st === 'ult' || u < .9) { sctx.shadowColor = '#a855f7'; sctx.shadowBlur = 8 + 3 * Math.sin(gclock * 10); }
+  if (A.st === 'ult' || u < .9) { sctx.shadowColor = hs.glow; sctx.shadowBlur = 8 + 3 * Math.sin(gclock * 10); }
   sctx.drawImage(im, lx, ly, Math.round(w), Math.round(h));
   sctx.restore();
-  // ประกายวิ่งตามใบดาบไอรินตอนยืน (idle) ทุก 2.8 วิ
+  // ประกายวิ่งตามใบดาบไอริน หรือปิ่นสุริยันพิมพ์พรตอนยืน (idle) ทุก 2.8 วิ
   if (A.st === 'idle' && u >= .9) {
     const cyc = gclock % 2.8;
     if (cyc < .5) {
-      const p = cyc / .5, gx = Math.round(lx + w * (.68 + p * .24)), gy = Math.round(ly + h * (.51 - p * .31));
+      const p = cyc / .5;
+      const gx = hs.solar ? Math.round(lx + w * .48) : Math.round(lx + w * (.68 + p * .24));
+      const gy = hs.solar ? Math.round(ly + h * .24) : Math.round(ly + h * (.51 - p * .31));
       const r = Math.round(2 + Math.sin(p * Math.PI) * 2.5);
       sctx.save();
-      sctx.fillStyle = '#a5f3fc';
+      sctx.fillStyle = hs.solar ? '#fde047' : '#a5f3fc';
       sctx.fillRect(gx - r, gy, r * 2 + 1, 1); sctx.fillRect(gx, gy - r, 1, r * 2 + 1);
       sctx.fillStyle = '#ffffff';
       sctx.fillRect(gx - 1, gy - 1, 2, 2);
@@ -212,6 +252,8 @@ function drawEnemyArt(O, x2, enraged) {
 const FXK = 3, FXW = 214, FXH = 120;
 const FX_PURPLE = ['#1e0b3a', '#3b1670', '#6d28d9', '#a855f7', '#d8b4fe', '#f3e8ff', '#ffffff'];
 const FX_SPARK = ['#e9d5ff', '#c084fc', '#a855f7', '#7e22ce'];
+const FX_SOLAR = ['#3b1204', '#7c2d12', '#d97706', '#f59e0b', '#fbbf24', '#fef08a', '#ffffff'];
+const FX_SOLAR_SP = ['#fef9c3', '#fde047', '#f59e0b', '#ea580c'];
 const FX_ELEM = {
   fire:  { pal: ['#3b0a0a', '#7f1d1d', '#dc2626', '#f97316', '#fbbf24', '#fef3c7', '#ffffff'], sp: ['#fef08a', '#fb923c', '#ef4444', '#991b1b'] },
   water: { pal: ['#082f49', '#075985', '#0284c7', '#38bdf8', '#7dd3fc', '#e0f2fe', '#ffffff'], sp: ['#e0f2fe', '#7dd3fc', '#38bdf8', '#0284c7'] },
@@ -238,12 +280,17 @@ const SHOT_LOOK = {
   cards:  { n: 3, c: ['#fdf2f8', '#f9a8d4', '#22d3ee'] },
   orbs:   { n: 3, c: ['#fbbf24', '#e879f9', '#fae8ff'] },
   shards: { n: 4, c: ['#ffffff', '#bae6fd', '#38bdf8'] },
-  keys:   { n: 3, c: ['#fde047', '#f472b6', '#f5f5f4', '#a78bfa'], arc: 1 }
+  keys:   { n: 3, c: ['#fde047', '#f472b6', '#f5f5f4', '#a78bfa'], arc: 1 },
+  solar:  { n: 1, c: ['#ffffff', '#fde047', '#f59e0b'], hero: 1 }
 };
 function throwShots(kind, xO2, xA2) {
   const L = SHOT_LOOK[kind], y0 = GROUND * 2 - (kind === 'keys' ? 104 : 88);
   for (let i = 0; i < L.n; i++) fxShots.push({ k: kind, i, t: -i * .035, d: .14 - i * .012,
     x0: xO2 - 26, y0: y0 + (i - 1) * 10, x1: xA2 + 14, y1: GROUND * 2 - 70 + (i - 1) * 8 });
+}
+function throwHeroSolar(xA2, xO2, big) {
+  fxShots.push({ k: 'solar', i: 0, t: 0, d: big ? .18 : .14, big: !!big,
+    x0: xA2 + 44, y0: GROUND * 2 - 78, x1: xO2 - 14, y1: GROUND * 2 - 72 });
 }
 function drawShots(dt, A, xA2, ep) {
   const cell = (x, y, c) => { sctx.fillStyle = c; sctx.fillRect(Math.round(x / FXK) * FXK, Math.round(y / FXK) * FXK, FXK, FXK); };
@@ -251,15 +298,24 @@ function drawShots(dt, A, xA2, ep) {
     const s = fxShots[j]; s.t += dt;
     if (s.t < 0) continue;
     const L = SHOT_LOOK[s.k], q = Math.min(1, s.t / s.d);
-    if (q >= 1) {   // landed: spark on Airin unless she's guarding (shieldBlock already plays)
-      if (A.st !== 'block') fxAt('hitSpark', xA2 + 6, { flip: true, palette: ep.pal, height: 22 });
+    if (q >= 1) {   // landed: spark on target
+      if (!L.hero && A.st !== 'block') fxAt('hitSpark', xA2 + 6, { flip: true, palette: ep.pal, height: 22 });
       fxShots.splice(j, 1); continue;
     }
     const lift = L.arc ? 46 * Math.sin(Math.PI * q) : 0;
     const x = s.x0 + (s.x1 - s.x0) * q, y = s.y0 + (s.y1 - s.y0) * q - lift, c = L.c;
     const spin = Math.floor(s.t * 40 + s.i) % 2;
-    for (let k = 1; k <= 3; k++) cell(x + k * 7, y - (L.arc ? 46 * Math.PI * Math.cos(Math.PI * q) * k * 7 / (s.x0 - s.x1) : 0), k === 1 ? c[1] : c[2]);   // trail
-    if (s.k === 'cards') {   // spinning talisman: wide face / thin edge
+    const dir = L.hero ? -1 : 1;
+    for (let k = 1; k <= (L.hero ? 5 : 3); k++) cell(x + dir * k * 7, y - (L.arc ? 46 * Math.PI * Math.cos(Math.PI * q) * k * 7 / (s.x0 - s.x1) : 0), k <= 2 ? c[1] : c[2]);   // trail
+    if (s.k === 'solar') {   // blazing golden ringed sun bolt (Phimphon)
+      const rad = s.big ? 3 : 2;
+      for (let a = -rad; a <= rad; a++) for (let b = -rad; b <= rad; b++) {
+        const d = a * a + b * b; if (d > rad * rad + 1) continue;
+        cell(x + a * FXK, y + b * FXK, d <= 1 ? c[0] : d <= rad ? c[1] : c[2]);
+      }
+      // Diagonal Saturn ring
+      for (let a = -(rad + 2); a <= rad + 2; a++) cell(x + a * FXK, y - Math.round(a * 0.45) * FXK, Math.abs(a) > rad ? c[1] : c[0]);
+    } else if (s.k === 'cards') {   // spinning talisman: wide face / thin edge
       const w = spin ? 1 : 2;
       for (let a = -w; a <= w; a++) for (let b = -2; b <= 2; b++) cell(x + a * FXK, y + b * FXK, a === 0 && b === 0 ? c[1] : c[0]);
     } else if (s.k === 'orbs') {   // gold medallion, magenta tone mark inside
@@ -285,32 +341,40 @@ function fxAt(name, x2, o = {}) {
 function stageFx(A, O, xA2, xO2, art) {
   const dt = Math.min(.1, Math.max(0, gclock - fxClock)); fxClock = gclock;
   const ep = FX_ENEMY[O.id] || FX_ENEMY.oni;
-  // Airin's moves: fire each effect once when her timeline passes its moment
+  // Hero moves: fire each effect once when timeline passes its moment (Airin = blade, Phimphon = solar orb)
   if (art) {
+    const isSolar = A.id === 'phimphon';
+    const basePal = isSolar ? FX_SOLAR : FX_PURPLE, baseSp = isSolar ? FX_SOLAR_SP : FX_SPARK;
     const u = gclock - airinUltAt, newMove = A.st !== fxSeen.st || A.t < fxSeen.at, was = newMove ? -1 : fxSeen.at;
     const past = (k) => was < k && A.t >= k;
     const elFx = S && S.lastAtkSuper && FX_ELEM[S.lastAtkElem];
-    const pal = elFx ? elFx.pal : FX_PURPLE, sp = elFx ? elFx.sp : FX_SPARK;
+    const pal = elFx ? elFx.pal : basePal, sp = elFx ? elFx.sp : baseSp;
     if (airinUltAt !== fxSeen.ult) fxSeen.ult = airinUltAt;
-    if (u < .9) {   // ultimate landing: leap, huge cut, anime impact frame, ground slam
+    if (u < .9) {   // ultimate landing: big finish, anime impact frame, ground slam
       const pu = u - dt;
-      if (pu < .2 && u >= .2) fxAt('swordSlash', xA2 + 40, { palette: FX_PURPLE, sparks: FX_SPARK, radius: 54 });
-      if (pu < .26 && u >= .26) {
-        fxAt('critHit', xO2, { palette: FX_PURPLE, height: 30 });
-        fxAt('impactFrame', xO2, { y: (GROUND * 2 - 60) / FXK, palette: ['#12051f', '#f3e8ff'] });
+      if (pu < .2 && u >= .2) {
+        if (isSolar) throwHeroSolar(xA2, xO2, true);
+        else fxAt('swordSlash', xA2 + 40, { palette: FX_PURPLE, sparks: FX_SPARK, radius: 54 });
       }
-      if (pu < .5 && u >= .5) fxAt('groundSlam', xA2 + 20, { palette: FX_PURPLE, stone: '#3b2a5c', reach: 70 }).maxT = 1.3;   // rocks would linger 3 s
+      if (pu < .26 && u >= .26) {
+        fxAt('critHit', xO2, { palette: basePal, height: 30 });
+        fxAt('impactFrame', xO2, { y: (GROUND * 2 - 60) / FXK, palette: isSolar ? ['#1f0c02', '#fef08a'] : ['#12051f', '#f3e8ff'] });
+      }
+      if (pu < .5 && u >= .5) fxAt('groundSlam', isSolar ? xO2 - 12 : xA2 + 20, { palette: basePal, stone: isSolar ? '#78350f' : '#3b2a5c', reach: 70 }).maxT = 1.3;
     } else if (A.st === 'attack') {
-      if (past(.1)) fxAt('swordSlash', xA2 + 10, { palette: pal, sparks: sp, radius: elFx ? 46 : 42 });
+      if (past(.1)) {
+        if (isSolar) throwHeroSolar(xA2, xO2, !!elFx);
+        else fxAt('swordSlash', xA2 + 10, { palette: pal, sparks: sp, radius: elFx ? 46 : 42 });
+      }
       if (past(.2) && O.st !== 'block') {
         if (elFx) fxAt('critHit', xO2 - 6, { palette: pal, height: 24 });
         else fxAt('hitSpark', xO2 - 8, { palette: pal, height: 24 });
       }
-    } else if (A.st === 'block' && newMove) fxAt('shieldBlock', xA2 + 6, { palette: FX_PURPLE });
+    } else if (A.st === 'block' && newMove) fxAt('shieldBlock', xA2 + 6, { palette: basePal });
     else if (A.st === 'hurt' && newMove) fxAt('hitSpark', xA2 + 6, { flip: true, palette: ep.pal, height: 24 });
     fxSeen.st = A.st; fxSeen.at = A.t;
-    // typing the ultimate: energy gathers in her hand for as long as it lasts
-    if (A.st === 'ult' && !fxCharge) fxCharge = fxAt('spellCharge', xA2 - 6, { palette: FX_PURPLE });
+    // typing the ultimate: energy gathers in hero's hand for as long as it lasts
+    if (A.st === 'ult' && !fxCharge) fxCharge = fxAt('spellCharge', xA2 - 6, { palette: basePal });
     if (A.st !== 'ult' && fxCharge) { fxCharge.stop(); fxCharge = null; }
   }
   // Enemy moves: pixelfx tinted per enemy (replaces legacy slashArc)
@@ -525,10 +589,10 @@ function drawStageBackdrop(bg, A) {
     sctx.globalCompositeOperation = 'lighter';
   }
 
-  // Airin ultimate charge focus tint
+  // Hero ultimate charge focus tint
   if (A.st === 'ult') {
     sctx.globalCompositeOperation = 'source-over';
-    sctx.fillStyle = 'rgba(15,5,40,0.32)';
+    sctx.fillStyle = A.id === 'phimphon' ? 'rgba(42,18,4,0.32)' : 'rgba(15,5,40,0.32)';
     sctx.fillRect(0, 0, 640, 360);
     sctx.globalCompositeOperation = 'lighter';
   }
@@ -562,7 +626,8 @@ function getRoboCv() {
   return roboCv;
 }
 function drawStage() {
-  const sf = airinArtOn ? 30 : FPS;   // painted frames move at 30 fps; pixel sprites still step at FPS
+  const hs = heroArtSet(FIG.P.id);
+  const sf = hs.on ? 30 : FPS;   // painted frames move at 30 fps; pixel sprites still step at FPS
   const fr = Math.floor(gclock * sf);
   if (fr === lastStageF) return;
   lastStageF = fr; cvIdx = 0;
@@ -570,7 +635,7 @@ function drawStage() {
   if (CHARS.twins) CHARS.twins.alive = S && S.twins ? S.twins.map(t => t.hp > 0 ? 1 : 0) : [1, 1];
   const hideP = !!(typeof ST !== 'undefined' && ST && ST.hideP);
   const hideE = !!(typeof ST !== 'undefined' && ST && ST.hideE);
-  const art = airinArtOn && A.id === 'airin';   // painted keyframes replace Airin's pixel sprite
+  const art = hs.on && (A.id === 'airin' || A.id === 'phimphon');   // painted keyframes replace hero's pixel sprite
   const eart = !!enemyArt(O);   // painted enemy still replaces its pixel sprite
   const bg = stageBgImg();
   sctx.imageSmoothingEnabled = false;
@@ -583,7 +648,7 @@ function drawStage() {
   if (bg) {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     const footY = GROUND * 2;
-    if (!art && !hideP) drawGroundShadow(xA * 2, footY + 1, 34, 0, 'rgba(168,85,247,0.16)');
+    if (!art && !hideP) drawGroundShadow(xA * 2, footY + 1, 34, 0, hs.shadow);
     if (!eart && !hideE) drawGroundShadow(xO * 2, footY + 1, 38, 0, S && S.enraged ? 'rgba(244,63,94,0.22)' : 'rgba(232,121,249,0.14)');
   }
   sctx.setTransform(2, 0, 0, 2, 0, 0);
@@ -596,10 +661,24 @@ function drawStage() {
   };
   if (!hideP) dust(xA, A, 1);
   if (!hideE) dust(xO, O, -1);
-  // คีย์บอทลอยตามไอริน (แคชภาพครั้งเดียว)
+  // คู่หู: บอทแมวของไอริน หรือดวงอาทิตย์จิ๋วลอยข้างพิมพ์พร
   if (!hideP) {
     const roboTravel = RA ? RA.pose.travel * 10 : (A.st === 'attack' ? Math.sin(Math.min(1, A.t / .55) * Math.PI) * 6 : 0);
-    sctx.drawImage(getRoboCv(), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + roboTravel), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
+    if (A.id === 'phimphon') {
+      if (PHIMPHON_ORB.naturalWidth) {
+        sctx.save();
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        const ox = Math.round((A.x - 40 + Math.sin(gclock * 1.5) * 3 + roboTravel) * 2);
+        const oy = Math.round((86 + Math.sin(gclock * 2.8) * 3) * 2);
+        sctx.shadowColor = '#fbbf24';
+        sctx.shadowBlur = A.st === 'ult' || A.st === 'attack' ? 14 : 7;
+        sctx.drawImage(PHIMPHON_ORB, ox - 18, oy - 16, 36, 34);
+        sctx.restore();
+        sctx.setTransform(2, 0, 0, 2, 0, 0);
+      }
+    } else {
+      sctx.drawImage(getRoboCv(), Math.round(A.x - 44 + Math.sin(gclock * 1.3) * 3 + roboTravel), 84 + Math.round(Math.sin(gclock * 2.4) * 2));
+    }
   }
   // ออร่าท่าไม้ตาย
   if (!art && !hideP && A.st === 'ult') for (let i = 0; i < 22; i++) {
