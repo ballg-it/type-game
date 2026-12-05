@@ -120,7 +120,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
   await B.close();
   await A.waitForTimeout(2400);
   console.log('forfeit', await A.evaluate(() => [phase, PV.step, PV.last && PV.last.sub, PV.opts.map(o => o.name + (o.off ? '(off)' : ''))]));
-  await type(A, await opt(A, 'กลับเมนู'));
+  await type(A, await opt(A, 'กลับ Lobby'));
   console.log('back', await A.evaluate(() => [phase, R.pvp, !document.getElementById('startScr').hidden]));
   // กลับมาเล่นรันปกติได้
   await A.keyboard.press('Enter'); await A.waitForTimeout(300);

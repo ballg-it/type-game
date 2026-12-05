@@ -7,7 +7,7 @@ const PV_CODE = [['🐘','ช้าง','elephant'],['🐴','ม้า','horse']
   ['🦁','สิงโต','lion'],['🦒','ยีราฟ','giraffe'],['🐒','ลิง','monkey'],['🐍','งู','snake'],['🐄','วัว','cow'],['🦘','จิงโจ้','kangaroo'],
   ['🦈','ฉลาม','shark'],['🐢','เต่า','turtle'],['🐱','แมว','cat'],['🦆','เป็ด','duck']];
 const PV_W = { host: { th: 'สร้าง', en: 'host' }, join: { th: 'เข้า', en: 'join' }, back: { th: 'ออก', en: 'back' }, again: { th: 'อีก', en: 'again' } };
-const PV = { step: 'home', role: null, peer: null, conn: null, code: [], buf: '', opts: [], stat: '', opp: {}, me: {}, last: null };
+const PV = { step: 'home', role: null, peer: null, conn: null, code: [], buf: '', opts: [], stat: '', opp: {}, me: {}, last: null, series: { me: 0, opp: 0, draws: 0 } };
 const pvLang = () => cfg.mode === 'en' ? 'en' : cfg.mode === 'bi' && Math.random() < .5 ? 'en' : 'th';
 const pvWord = w => { const l = pvLang(); return makeWord(w[l], l, 'pv'); };
 const pvCodeTxt = c => c.map(i => PV_CODE[i][0] + ' ' + PV_CODE[i][1]).join(' · ');
@@ -137,7 +137,7 @@ function pvReset() {
   clearTimeout(PV.joinTimer); PV.joinTimer = null;
   try { PV.conn && PV.conn.close(); } catch (e) {}
   try { PV.peer && PV.peer.destroy(); } catch (e) {}
-  PV.conn = PV.peer = null; PV.opp = {}; PV.me = {};
+  PV.conn = PV.peer = null; PV.opp = {}; PV.me = {}; PV.series = { me: 0, opp: 0, draws: 0 };
 }
 function pvFail(msg) { pvReset(); if (phase === 'pvp') pvStep('home', '⚠ ' + msg); }
 function pvErrMsg(e) {
@@ -264,8 +264,12 @@ function pvMsg(m) {
       S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
       setTimeout(() => { if (!S.running) return; S.ehpVisAt = 0; S.ehpVis = S.ehp; hurtE(); spark(E); SFX.hit(1); SFX.crit(); fx('big', '🔥 -' + dmg, E); shake(2); hitstop(110); }, HIT_DELAY);
       S.ehp = Math.max(0, S.ehp - dmg); S.pvHold = performance.now() + 500; S.pvDealt += dmg; addUlt(dmg * 0.8);
+      pvSend({ t: 'disrupt', kind: Math.random() < 0.5 ? 'trap' : 'stealth' });
       break;
     }
+    case 'disrupt': pvApplyDisrupt(m.kind); break;
+    case 'clash': pvStartClash(m.word, m.lang); break;
+    case 'clashWin': pvLoseClash(); break;
     case 'ult': play(FIG.E, 'ult'); SFX.warn(); fx('bad', 'คู่แข่งร่ายท่าไม้ตาย!', E, 0, -40); break;
     case 'ultx': play(FIG.E, 'idle'); fx('msg', 'ท่าไม้ตายคู่แข่งพลาด', E, 0, -40); break;
   }
@@ -299,8 +303,78 @@ function pvHeavy(w, dmg) {
   pvSend({ t: 'hv', dmg }); S.pvOut = true;
   newSlotWord(2); anim($('#s2'), 'pop', 260);
 }
+function pvOnCombo(combo) {
+  if (!R || !R.pvp || !S || !S.running || !PV.conn) return;
+  if (combo > 0 && combo % 10 === 0) {
+    pvSend({ t: 'disrupt', kind: Math.random() < 0.5 ? 'trap' : 'stealth' });
+    fx('gold', '⚡ ส่งคำป่วนคู่แข่ง!', P, 0, -68);
+  }
+}
+function pvApplyDisrupt(kind) {
+  if (!S || !S.running) return;
+  const cand = [0, 1].filter(i => {
+    const w = S.slots[i];
+    return w && !w.trap && !w.stealth && (!S.buf || !match(S.buf, w).ok);
+  });
+  if (!cand.length) return;
+  const i = pick(cand), w = S.slots[i];
+  if (kind === 'trap') {
+    w.trap = true; w.born = gclock; w.elem = null;
+    fx('bad', '☠️ โดนวางกับดัก!', P, 0, -45);
+  } else {
+    w.stealth = true; w.born = gclock;
+    fx('bad', '👁️ คำพรางตา!', P, 0, -45);
+  }
+  SFX.warn();
+  renderWords();
+}
+function pvStartClash(text, lang) {
+  if (!S || !S.running || !text) return;
+  const l = lang === 'en' ? 'en' : 'th';
+  S.pvClash = makeWord(text, l, 'clash');
+  const el = $('#pvClash');
+  if (el) {
+    el.innerHTML = `<span class="lbl">⚡ CLASH! พิมพ์แข่งก่อนใคร (+45 ดาเมจ · ขโมย +20% ULT)</span><div class="w">${wordHTML(S.pvClash)}</div>`;
+    el.hidden = false;
+    el.classList.add('show');
+  }
+  SFX.warn();
+  renderWords();
+}
+function pvClearClash() {
+  if (S) S.pvClash = null;
+  const el = $('#pvClash');
+  if (el) { el.hidden = true; el.classList.remove('show'); }
+}
+function pvWinClash() {
+  if (!S || !S.running || !S.pvClash) return;
+  pvClearClash();
+  pvSend({ t: 'clashWin' });
+  pvDeal(45, 'counter');
+  addUlt(20);
+  SFX.crit();
+  fx('gold', '⚡ CLASH WIN! -45', E, 0, -35);
+  fx('msg', '+20% ULT', P, 24, -45);
+}
+function pvLoseClash() {
+  if (!S || !S.running) return;
+  pvClearClash();
+  S.ult = Math.max(0, S.ult - 20);
+  SFX.err();
+  fx('bad', '⚡ แพ้ CLASH! -20% ULT', P, 0, -45);
+  revalidate();
+}
 function pvTick(ts) {
-  if (!S || !S.running || ts - (PV.lastSt || 0) < 150) return;
+  if (!S || !S.running) return;
+  if (PV.role === 'host' && !S.pvClash && S.pvNextClash && gclock >= S.pvNextClash) {
+    S.pvNextClash = gclock + 25;
+    const l = cfg.mode === 'en' ? 'en' : (PV.opp.mode === 'en' && cfg.mode === 'bi' ? 'en' : 'th');
+    const pool = (WORDS[l] && WORDS[l].m && WORDS[l].m.length) ? WORDS[l].m : WORDS.en.m;
+    const word = pick(pool);
+    pvStartClash(word, l);
+    pvSend({ t: 'clash', word, lang: l });
+  }
+  if (ts - (PV.lastSt || 0) < 150) return;
   PV.lastSt = ts;
   pvSend({ t: 'st', hp: Math.ceil(S.php), ult: Math.floor(S.ult), combo: S.combo });
 }
@@ -323,15 +397,20 @@ function pvCountdown() {
 }
 function startPvpFight() {
   R = newRun();
-  Object.assign(R, { pvp: true, revive: 0, shields: 0, php: PVP.hp, pmax: PVP.hp, at: { layer: 0 }, trail: [] });
-  Object.assign(R.mod, { comboCap: PVP.comboCap, ultGain: PVP.ultGain, heavy: PVP.heavy });
+  Object.assign(R, { pvp: true, revive: 0, shields: 0, php: PVP.hp, pmax: PVP.hp, at: { layer: 0 }, trail: [], mutators: [], scrolls: [] });
+  Object.assign(R.mod, {
+    atk: 1, fast: 1, heavy: PVP.heavy, speedCrit: 1.25, elemMult: 1.5,
+    forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
+    ultGain: PVP.ultGain, stamCost: 1, leech: 0, comboCap: PVP.comboCap, letters: {}
+  });
   FOE = { id: 'pvp', name: 'คู่แข่ง' + (PV.opp.mode ? ' · ' + MODE_TXT[PV.opp.mode] : ''), icon: '⚔', sprite: PV.opp.hero || 'airin', hp: PVP.hp, dmg: 1, idle: 1, charge: 1, words: WORDS,
     trait: { th: 'ผู้เล่นจริง — ระวังท่าหนัก!', en: 'ผู้เล่นจริง — ระวังท่าหนัก!' } };
   PV.meKO = PV.oppKO = PV.forfeit = false; PV.lastSt = 0;
   startFight();
-  Object.assign(S, { ehp: PVP.hp, emax: PVP.hp, ult: 0, pvQ: [], pvOpp: { ult: 0, combo: 0 }, pvHold: 0, pvDealt: 0, pvTaken: 0, pvLive: true });
+  Object.assign(S, { ehp: PVP.hp, emax: PVP.hp, ult: 0, pvQ: [], pvOpp: { ult: 0, combo: 0 }, pvHold: 0, pvDealt: 0, pvTaken: 0, pvLive: true, pvClash: null, pvNextClash: gclock + 25 });
   S.enemy.t = Infinity;
-  $('#wave').textContent = '⚔ PvP · ' + MODE_TXT[cfg.mode];
+  const hasSeries = PV.series && (PV.series.me + PV.series.opp + PV.series.draws > 0);
+  $('#wave').textContent = '⚔ PvP · ' + MODE_TXT[cfg.mode] + (hasSeries ? ` · ${PV.series.me}–${PV.series.opp}` : '');
   $('#bottom .hint').innerHTML = '<kbd>Tab</kbd> ท่าไม้ตาย · 🔥 คำแรง = ท่าหนักให้คู่แข่งกัน · ไม่มีหยุดเกม';
   setText($('#eTag'), 'PvP');
   renderWords();
@@ -352,11 +431,30 @@ function pvResult(win) {
   const draw = PV.meKO && PV.oppKO;
   const wpm = Math.round(st.correct / 5 / min), acc = st.correct + st.errors ? st.correct / (st.correct + st.errors) * 100 : 100;
   const secs = Math.round(dur);
+  if (!PV.series) PV.series = { me: 0, opp: 0, draws: 0 };
+  if (draw) PV.series.draws++;
+  else if (win) PV.series.me++;
+  else PV.series.opp++;
+  const shardGain = (!draw && win) ? 10 : 5;
+  if (typeof META !== 'undefined') {
+    META.pvp = META.pvp || { wins: 0, played: 0 };
+    META.pvp.played = (META.pvp.played || 0) + 1;
+    if (!draw && win) META.pvp.wins = (META.pvp.wins || 0) + 1;
+    META.shards = (META.shards || 0) + shardGain;
+    META.total = (META.total || 0) + shardGain;
+    META.miss = META.miss || {};
+    for (const [c, n] of Object.entries(st.miss || {})) META.miss[c] = (META.miss[c] || 0) + n;
+    if (typeof recordCareerStats === 'function') recordCareerStats(wpm, acc, st.words);
+    if (typeof saveMeta === 'function') saveMeta();
+  }
+  const seriesTxt = `${PV.series.me}–${PV.series.opp}` + (PV.series.draws ? ` (เสมอ ${PV.series.draws})` : '');
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   PV.last = {
     title: draw ? 'เสมอ!' : win ? 'ชนะการดวล!' : 'แพ้การดวล...',
-    sub: draw ? 'ล้มพร้อมกันทั้งคู่' : PV.forfeit ? 'คู่แข่งหลุดการเชื่อมต่อ — ชนะโดยปริยาย' : win ? 'โค่นคู่แข่งได้! ' + `เหลือเลือด ${Math.ceil(S.php)}/${PVP.hp}` : `คู่แข่งเหลือเลือด ${Math.ceil(S.ehp)}/${PVP.hp}`,
-    html: `<div class="stats">` + stat(wpm, 'WPM') + stat(acc.toFixed(1) + '%', 'ความแม่นยำ') + stat(S.maxCombo, 'คอมโบสูงสุด') +
+    sub: (draw ? 'ล้มพร้อมกันทั้งคู่' : PV.forfeit ? 'คู่แข่งหลุดการเชื่อมต่อ — ชนะโดยปริยาย' : win ? 'โค่นคู่แข่งได้! ' + `เหลือเลือด ${Math.ceil(S.php)}/${PVP.hp}` : `คู่แข่งเหลือเลือด ${Math.ceil(S.ehp)}/${PVP.hp}`) +
+      ` · ซีรีส์ ${seriesTxt} · +${shardGain} 💎`,
+    html: `<div class="stats">` + stat(seriesTxt, 'คะแนนซีรีส์') + stat(`+${shardGain} 💎`, 'รางวัล') +
+      stat(wpm, 'WPM') + stat(acc.toFixed(1) + '%', 'ความแม่นยำ') + stat(S.maxCombo, 'คอมโบสูงสุด') +
       stat(Math.round(S.pvDealt), 'ดาเมจที่ทำ') + stat(Math.round(S.pvTaken), 'ดาเมจที่โดน') + stat(`${st.blocks}/${st.counters}`, 'กัน / สวนกลับ') +
       stat(st.heavy || 0, 'ท่าหนักที่ปล่อย') + stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลา') + `</div>`
   };

@@ -1119,8 +1119,9 @@
     ..kkkkkkk...`);
 
   // enemy / boss emoji → their portraits (round crop)
-  const PORT = { '🔨': 'bandit', '👻': 'ghost', '👹': 'oni', '👸': 'queen', '🪞': 'mirror', '👁': 'phantom', '🤡': 'jester', '👯': 'twins' };
+  const PORT = { '🔨': 'bandit', '👻': 'ghost', '👹': 'oni', '👸': 'queen', '🪞': 'mirror', '👁': 'phantom', '🤡': 'jester', '👯': 'twins', '👑': 'overlord' };
   delete D['🔨'];
+  delete D['👑'];
 
   const cache = {};
   function url(key) {

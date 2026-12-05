@@ -66,6 +66,8 @@
 
     <div id="mechBar" hidden></div>
     <div id="pvIncoming" class="pv-inc" hidden></div>
+    <div id="pvClash" hidden></div>
+    <div id="scrollBar" hidden></div>
 
     <div id="defBox" hidden>
       <div class="lbl">ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน</div>
@@ -141,6 +143,9 @@
         <button class="opt" data-v="easy">ง่าย</button><button class="opt sel" data-v="normal">ปกติ</button><button class="opt" data-v="hard">ยาก</button>
       </div>
       <button class="seg-btn" id="ultModeBtn" type="button" title="สลับคัตซีนท่าไม้ตาย (เต็ม / ย่อ)">🎬 คัตซีน: เต็ม</button>
+      <button class="seg-btn" id="packBtn" type="button" title="ใช้ชุดคำที่กำหนดเอง">📝 ชุดคำเอง</button>
+      <button class="seg-btn" id="settingsBtn" type="button" title="ตั้งค่าเสียง เอฟเฟกต์ และกฎพิเศษ">⚙️ ตั้งค่า</button>
+      <button class="seg-btn" id="patchBtn" type="button" title="บันทึกการอัปเดต (Patch Notes)">📋 v1.5.0<span class="new-dot"></span></button>
     </div>
     <div class="card hcard" id="helpBox" hidden>
       <div class="hc-head"><div class="title" style="font-size:34px">วิธีเล่น</div><button class="mi" id="helpClose" data-m="back"><span class="nm">←</span><span class="w"></span><kbd>Esc</kbd></button></div>
@@ -228,6 +233,7 @@
         <button class="pbtn alt" id="lobbyBtn" data-p="lobby"><span class="ic">🏠</span><span class="nm">กลับ Lobby</span><span class="w"></span></button>
       </div>
       <button class="pause-opt" id="pauseUltBtn" type="button">🎬 คัตซีนท่าไม้ตาย: เต็ม</button>
+      <button class="pause-opt" id="pauseSettingsBtn" type="button">⚙️ ตั้งค่า</button>
       <p class="pause-tip"><kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> · พิมพ์คำในกรอบ · หรือกด <kbd>Esc</kbd> เพื่อเล่นต่อ</p>
     </div>
   </div>
@@ -321,6 +327,66 @@
     </div>
     <div class="uc-bar bot"></div>
   </div>
+  <!-- Endless Modifier Draft -->
+  <div class="overlay" id="draftBox" hidden>
+    <div class="card">
+      <div class="title" style="font-size:36px">♾ เลือกกฎพิเศษ (+25 🪙)</div>
+      <div class="sub" id="draftSub">พิมพ์ 1 / 2 หรือคลิกการ์ดเพื่อเลือกกฎสำหรับ 5 ด่านถัดไป</div>
+      <div class="upcs" id="draftCards"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" hidden>
+    <div class="modal-card">
+      <div class="hc-head">
+        <div class="title" style="font-size:28px">⚙️ ตั้งค่า &amp; กฎพิเศษ</div>
+        <button type="button" class="seg-btn" id="settingsClose">✕ ปิด</button>
+      </div>
+      <div class="set-row"><span>🎵 ระดับเสียง BGM <em id="setBgmVal">80%</em></span><input type="range" class="set-slider" id="setBgmVol" min="0" max="100" value="80"></div>
+      <div class="set-row"><span>🔊 ระดับเสียง SFX <em id="setSfxVal">100%</em></span><input type="range" class="set-slider" id="setSfxVol" min="0" max="100" value="100"></div>
+      <div class="set-row"><span>⌨ เสียงกดแป้น</span><div class="set-seg" data-set="tickMode"><button type="button" data-v="thock">Thock</button><button type="button" data-v="synth">Synth</button><button type="button" data-v="off">ปิด</button></div></div>
+      <div class="set-row"><span>✨ เอฟเฟกต์ภาพ</span><div class="set-seg" data-set="fxLevel"><button type="button" data-v="full">เต็ม</button><button type="button" data-v="reduced">ลดแสง</button></div></div>
+      <div class="set-row"><span>📳 การสั่นจอ</span><div class="set-seg" data-set="shake"><button type="button" data-v="full">เต็ม</button><button type="button" data-v="light">เบา</button><button type="button" data-v="off">ปิด</button></div></div>
+      <div class="set-row"><span>🔤 ขนาดอักษรคำพิมพ์</span><div class="set-seg" data-set="fontLg"><button type="button" data-v="normal">ปกติ</button><button type="button" data-v="large">ใหญ่</button></div></div>
+      <div class="set-row"><span>📱 สั่นมือถือ (Haptics)</span><div class="set-seg" data-set="haptics"><button type="button" data-v="on">เปิด</button><button type="button" data-v="off">ปิด</button></div></div>
+      <div class="set-row"><span>☠️ คำหลอก (Decoys)</span><div class="set-seg" data-set="decoys"><button type="button" data-v="on">เปิด</button><button type="button" data-v="off">ปิด</button></div></div>
+      <div class="set-row"><span>🛡️ ช่วยสวนกลับ (Parry Assist)</span><div class="set-seg" data-set="parryAssist"><button type="button" data-v="off">ปกติ</button><button type="button" data-v="on">+0.25 วิ</button></div></div>
+      <div class="set-row" style="flex-direction:column;align-items:stretch;gap:8px">
+        <span>🔥 กฎพิเศษรัน Story / ท้าบอส (<b id="mutBonus">+0% 💎</b> · +15% 💎 ต่อกฎ)</span>
+        <div class="mut-grid" id="mutGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Word Pack Modal -->
+  <div class="modal-overlay" id="packModal" hidden>
+    <div class="modal-card">
+      <div class="hc-head">
+        <div class="title" style="font-size:28px">📝 ชุดคำเอง (Custom Pack)</div>
+        <button type="button" class="seg-btn" id="packClose">✕ ปิด</button>
+      </div>
+      <p class="sub" style="margin:6px 0 10px">พิมพ์หรือวางคำศัพท์ (คั่นด้วยเว้นวรรค, จุลภาค หรือขึ้นบรรทัดใหม่) ใช้ได้ใน Story / ฝึกซ้อม / ท้าบอส</p>
+      <textarea id="packInput" rows="6" placeholder="เช่น: กาแฟ ชาไทย มัทฉะ คาราเมล เอสเปรสโซ่ ..."></textarea>
+      <div class="pack-status" id="packStatus">ยังไม่ได้ตั้งค่า — ใช้คลังคำปกติของเกม</div>
+      <div class="row2" style="margin-top:10px">
+        <button type="button" class="go" id="packApply">✓ ใช้ชุดคำนี้</button>
+        <button type="button" class="go alt" id="packClear">🗑 ล้าง (ใช้คลังปกติ)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patch Notes Modal -->
+  <div class="modal-overlay" id="patchModal" hidden>
+    <div class="modal-card">
+      <div class="hc-head">
+        <div class="title" id="patchTitle" style="font-size:28px">📋 บันทึกการอัปเดต</div>
+        <button type="button" class="seg-btn" id="patchClose">✕ ปิด</button>
+      </div>
+      <div id="patchList"></div>
+    </div>
+  </div>
+
   <div id="flash"></div>
   <input id="kb" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" aria-label="ช่องพิมพ์">
 </div>
@@ -332,6 +398,7 @@
 <script src="js/audio.js?v=20261205b"></script>
 <script src="js/stage.js?v=20261205b"></script>
 <script src="js/pvp.js?v=20261205b"></script>
+<script src="js/patchnotes.js?v=20261205b"></script>
 <script src="js/game.js?v=20261205b"></script>
 </body>
 </html>

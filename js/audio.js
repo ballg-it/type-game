@@ -12,35 +12,83 @@ function ac() {
   if (AC.state === 'suspended') AC.resume().catch(() => {});
   return AC;
 }
+let sfxBus = null, sfxComp = null, sfxVol = 1, tickMode = 'thock', hapticsOn = true;
+function sfxOut(c) {
+  if (sfxBus && sfxBus.context === c) return sfxBus;
+  sfxBus = c.createGain();
+  sfxBus.gain.setValueAtTime(0.95 * sfxVol, c.currentTime);
+  sfxComp = c.createDynamicsCompressor();
+  sfxComp.threshold.setValueAtTime(-12, c.currentTime);
+  sfxComp.knee.setValueAtTime(16, c.currentTime);
+  sfxComp.ratio.setValueAtTime(6, c.currentTime);
+  sfxComp.attack.setValueAtTime(0.003, c.currentTime);
+  sfxComp.release.setValueAtTime(0.14, c.currentTime);
+  sfxBus.connect(sfxComp).connect(c.destination);
+  return sfxBus;
+}
+function haptic(pat) {
+  if (!hapticsOn) return;
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (typeof matchMedia === 'function' && !matchMedia('(pointer: coarse)').matches && !('ontouchstart' in window)) return;
+    navigator.vibrate(pat);
+  } catch (e) {}
+}
 function tone(f, dur, type = 'sine', vol = 0.15, f2) {
-  if (muted) return; const c = ac(), t = c.currentTime;
+  if (muted || sfxVol <= 0.001) return; const c = ac(), t = c.currentTime;
   const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(sfxOut(c)); o.start(t); o.stop(t + dur + 0.02);
 }
 function noise(dur, vol, freq) {
-  if (muted) return; const c = ac(), t = c.currentTime;
+  if (muted || sfxVol <= 0.001) return; const c = ac(), t = c.currentTime;
   const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-  s.connect(f).connect(g).connect(c.destination); s.start(t);
+  s.connect(f).connect(g).connect(sfxOut(c)); s.start(t);
 }
+const TICK_SCALES = {
+  overlord: { root: 76, deg: [0, 1, 5, 7, 8] }, // Dark E Phrygian / minor 6th
+  boss:     { root: 76, deg: [0, 1, 5, 7, 10] }, // E Phrygian / In-sen
+  shop:     { root: 77, deg: [0, 2, 4, 7, 9] },  // F major pentatonic
+  battle:   { root: 74, deg: [0, 3, 5, 7, 10] }, // D minor pentatonic
+  menu:     { root: 74, deg: [0, 3, 5, 7, 10] }
+};
 const SFX = {
+  setVol(v) {
+    sfxVol = Math.max(0, Math.min(1, Number(v) || 0));
+    if (sfxBus && AC) sfxBus.gain.setValueAtTime(0.95 * sfxVol, AC.currentTime);
+  },
+  setTickMode(mode) {
+    if (mode === 'thock' || mode === 'synth' || mode === 'off') tickMode = mode;
+  },
+  setHaptics(on) { hapticsOn = !!on; },
   tick(step = 0, kind = 'atk') {
-    const s = Math.min(18, Math.max(0, step || 0));
-    const base = kind === 'def' ? 1240 : kind === 'ult' ? 1360 : 1040;
-    const f = base * Math.pow(2, (s * 0.45) / 12) + Math.random() * 90;
-    tone(f, 0.032, kind === 'ult' ? 'triangle' : 'square', 0.032);
+    if (tickMode === 'off') return;
+    const tr = (typeof BGM !== 'undefined' && BGM && BGM.track) || 'battle';
+    const sc = TICK_SCALES[tr] || TICK_SCALES.battle;
+    const shift = kind === 'ult' ? 3 : kind === 'def' ? 2 : 0;
+    const idx = Math.min(12, Math.max(0, (step || 0) | 0)) + shift;
+    const midi = Math.min(93, sc.root + Math.floor(idx / 5) * 12 + sc.deg[idx % 5]);
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    if (tickMode === 'synth') {
+      tone(f, 0.036, kind === 'ult' ? 'triangle' : 'square', 0.032);
+      return;
+    }
+    // Warm pentatonic tone + soft mechanical keycap thock
+    tone(f, 0.042, 'triangle', kind === 'ult' ? 0.052 : 0.044, f * 0.985);
+    tone(165, 0.02, 'sine', 0.032, 92);
+    noise(0.014, 0.034, kind === 'ult' ? 2500 : 1850);
   },
   whoosh() { noise(0.085, 0.14, 2400); tone(460, 0.08, 'sine', 0.06, 190); },
   uiOk() { tone(784, 0.055, 'triangle', 0.09); setTimeout(() => tone(1175, 0.075, 'triangle', 0.08), 42); },
-  parryGold() { tone(1760, 0.065, 'triangle', 0.12, 2640); setTimeout(() => tone(2637, 0.09, 'sine', 0.08), 35); },
+  parryGold() { haptic([14, 24, 18]); tone(1760, 0.065, 'triangle', 0.12, 2640); setTimeout(() => tone(2637, 0.09, 'sine', 0.08), 35); },
   ultReady() { [659, 880, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle', 0.11), i * 55)); },
   tired() { tone(240, 0.24, 'triangle', 0.11, 130); noise(0.16, 0.09, 650); },
-  crit() { tone(1046, 0.07, 'triangle', 0.13, 1568); setTimeout(() => tone(1568, 0.11, 'sine', 0.11), 35); },
+  crit() { haptic(16); tone(1046, 0.07, 'triangle', 0.13, 1568); setTimeout(() => tone(1568, 0.11, 'sine', 0.11), 35); },
   resist() { tone(180, 0.11, 'triangle', 0.14, 95); },
   comboBreak() { tone(420, 0.12, 'sawtooth', 0.09, 170); setTimeout(() => tone(220, 0.16, 'sawtooth', 0.09, 95), 65); noise(0.12, 0.15, 1800); },
   bossRoar() { noise(0.45, 0.36, 900); tone(140, 0.48, 'sawtooth', 0.16, 52); tone(95, 0.52, 'sine', 0.32, 34); },
@@ -48,13 +96,13 @@ const SFX = {
   err() { tone(150, 0.14, 'sawtooth', 0.1, 90); },
   hit(p) { noise(0.1 + p * 0.1, 0.35 + p * 0.25, 900 + p * 900); tone(130, 0.18, 'sine', 0.4, 45); },
   block() { tone(1500, 0.18, 'triangle', 0.14, 1200); tone(2300, 0.1, 'square', 0.04); },
-  counter() { tone(900, 0.08, 'square', 0.1); setTimeout(() => { noise(0.25, 0.6, 2200); tone(160, 0.3, 'sine', 0.5, 40); }, 60); },
+  counter() { haptic(22); tone(900, 0.08, 'square', 0.1); setTimeout(() => { noise(0.25, 0.6, 2200); tone(160, 0.3, 'sine', 0.5, 40); }, 60); },
   warn() { tone(560, 0.08, 'square', 0.07); setTimeout(() => tone(560, 0.08, 'square', 0.07), 120); },
-  hurt() { noise(0.22, 0.4, 500); tone(90, 0.3, 'sine', 0.45, 35); },
+  hurt() { haptic([28, 18, 22]); noise(0.22, 0.4, 500); tone(90, 0.3, 'sine', 0.45, 35); },
   ultStart() { tone(200, 0.6, 'sawtooth', 0.08, 800); },
-  ultHit() { noise(0.6, 0.7, 2500); tone(70, 0.7, 'sine', 0.6, 25); },
-  win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.15), i * 120)); },
-  lose() { [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'triangle', 0.15), i * 180)); }
+  ultHit() { haptic([30, 20, 45]); noise(0.6, 0.7, 2500); tone(70, 0.7, 'sine', 0.6, 25); },
+  win() { if (typeof BGM !== 'undefined' && BGM.duck) BGM.duck(950); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.15), i * 120)); },
+  lose() { if (typeof BGM !== 'undefined' && BGM.duck) BGM.duck(1100); [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'triangle', 0.15), i * 180)); }
 };
 
 /* ---------- BGM Synth Loop (4 ธีม: menu / shop / battle / boss) ---------- */
@@ -129,12 +177,31 @@ const BGM = (() => {
         48: [71, 2], 50: [76, 2], 52: [77, 2], 54: [76, 2], 56: [75, 2], 58: [76, 2], 60: [79, 2], 62: [78, 2]
       },
       kick: [0, 3, 8, 10], snare: [4, 12], taiko: [0, 6, 14], hat: [0, 2, 4, 6, 8, 10, 12, 14], arp: [1, 3, 5, 7, 9, 11, 13, 15], bassMode: 'boss'
+    },
+    // 5) Eclipse Overlord — บอสสุดท้ายจังหวะเดือด 144 BPM + ostinato โทนมืด + กลองไทโกะคู่
+    overlord: {
+      bpm: 144, leadType: 'shamisen', ostinato: true,
+      chords: [
+        { b: 40, p: [52, 55, 59, 64] },                 // Em
+        { b: 41, p: [53, 57, 60, 65] },                 // Fmaj7 (Phrygian tension)
+        { b: 36, p: [48, 52, 55, 60] },                 // C
+        { b: 35, p: [47, 51, 54, 59], p2: [47, 52, 57, 63] } // B -> B7alt
+      ],
+      mel: {
+        0: [76, 2], 2: [77, 1], 3: [83, 3], 6: [84, 2], 8: [83, 2], 10: [81, 2], 12: [79, 2], 14: [77, 2],
+        16: [76, 2], 18: [79, 2], 20: [84, 2], 22: [83, 2], 24: [81, 2], 26: [77, 2], 28: [76, 2], 30: [75, 2],
+        32: [72, 2], 34: [76, 2], 36: [79, 2], 38: [84, 2], 40: [83, 2], 42: [81, 2], 44: [79, 2], 46: [76, 2],
+        48: [75, 2], 50: [76, 2], 52: [79, 2], 54: [83, 2], 56: [84, 2], 58: [83, 2], 60: [81, 2], 62: [79, 2]
+      },
+      kick: [0, 3, 6, 8, 10, 14], snare: [4, 12], taiko: [0, 6, 10, 14], chime: [0, 32],
+      hat: [0, 1, 2, 4, 6, 8, 9, 10, 12, 14], arp: [0, 2, 4, 6, 8, 10, 12, 14], bassMode: 'boss'
     }
   };
 
   let bus = null, filter = null, leadIn = null, noiseBuf = null;
   let timer = null, track = 'menu', pendingTrack = null, nextT = 0, step = 0, unlocked = false;
-  let lastMix = '', switchTimer = null, enraged = false;
+  let lastMix = '', switchTimer = null, enraged = false, duckTimer = null, ducking = false;
+  let volScale = 1, beatAnchorT = 0, curBeatDur = 0;
 
   function ensureGraph() {
     if (bus || !AC) return !!bus;
@@ -367,31 +434,40 @@ const BGM = (() => {
     if (mn) playLead(mn[0], stT, stepDur * mn[1] * 0.96, tr.leadType);
 
     // Arpeggio shimmer (boosted during Combo Fever)
+    const isBoss = track === 'boss' || track === 'overlord';
+    const isFight = track === 'battle' || isBoss;
     const fever = (typeof S !== 'undefined' && S && S.running && S.combo >= 10) ? (S.combo >= 20 ? 2 : 1) : 0;
-    if ((tr.arp && tr.arp.includes(b)) || (fever >= 2 && (track === 'battle' || track === 'boss') && b % 2 === 1)) {
+    if ((tr.arp && tr.arp.includes(b)) || (fever >= 2 && isFight && b % 2 === 1)) {
       const notes = (b >= 8 && ch.p2) ? ch.p2 : ch.p;
       const note = notes[(bar + b) % notes.length];
       playArp(note, stT, stepDur * 1.9, (track === 'menu' ? 0.022 : 0.026) * (fever ? 1.25 : 1));
+    }
+    // Dark driving ostinato pulse for Final Boss
+    if (tr.ostinato && b % 2 === 1) {
+      playArp(ch.b + (enraged ? 24 : 19), stT, stepDur * 1.15, enraged ? 0.032 : 0.024);
     }
 
     // Percussion
     if (tr.kick && tr.kick.includes(b)) playKick(stT, track === 'shop' ? 0.085 : track === 'menu' ? 0.085 : 0.155, track === 'shop');
     if (tr.taiko && tr.taiko.includes(b)) playTaiko(stT);
-    if (tr.snare && tr.snare.includes(b)) playSnare(stT, track === 'boss' ? 0.06 : 0.05);
+    if (tr.snare && tr.snare.includes(b)) playSnare(stT, isBoss ? 0.062 : 0.05);
     if (tr.brush && tr.brush.includes(b)) playBrush(stT, b === 14 ? 0.008 : 0.013);
-    if (tr.chime && tr.chime.includes(st)) playChime(st === 14 ? 81 : 84, stT);
-    const hatOn = (tr.hat && tr.hat.includes(b)) || (track === 'boss' && enraged) || (fever >= 1 && (track === 'battle' || track === 'boss') && b % 2 === 0);
+    if (tr.chime && tr.chime.includes(st)) playChime(track === 'overlord' ? (st === 0 ? 76 : 75) : (st === 14 ? 81 : 84), stT);
+    const hatOn = (tr.hat && tr.hat.includes(b)) || (isBoss && enraged) || (fever >= 1 && isFight && b % 2 === 0);
     if (hatOn) playHat(stT, track === 'menu' ? 0.012 : (b % 4 === 2 ? 0.024 : 0.015));
   }
 
   function tick() {
     if (!AC || AC.state !== 'running' || !bgmOn || muted || document.hidden) return;
     const tr = TRACKS[track] || TRACKS.menu;
-    const bpm = tr.bpm * (track === 'boss' && enraged ? 1.06 : 1);
+    const isBoss = track === 'boss' || track === 'overlord';
+    const bpm = tr.bpm * (isBoss && enraged ? 1.06 : 1);
     const stepDur = 60 / bpm / 4;
+    curBeatDur = stepDur * 4;
     const horizon = AC.currentTime + 0.14;
     if (nextT < AC.currentTime - 0.25) nextT = AC.currentTime + 0.04;
     while (nextT < horizon) {
+      if (step % 4 === 0) beatAnchorT = nextT;
       scheduleStep(step, nextT, stepDur);
       nextT += stepDur;
       step = (step + 1) % 64;
@@ -400,16 +476,18 @@ const BGM = (() => {
 
   function desiredTrack() {
     if (phase === 'shop' || phase === 'shopExit') return 'shop';
-    if (phase === 'fight') return (FOE && (FOE.boss || FOE.elite)) ? 'boss' : 'battle';
+    if (phase === 'fight') return (FOE && FOE.id === 'overlord') ? 'overlord' : (FOE && (FOE.boss || FOE.elite)) ? 'boss' : 'battle';
     return 'menu';
   }
   function desiredMix() {
-    if (!bgmOn || muted || document.hidden) return { g: 0.0001, f: 1800, r: 0.12 };
-    if (ULT_CINE) return { g: BASE_GAIN * 0.14, f: 1200, r: 0.15 };
-    if (PAUSED || (S && S.tour)) return { g: BASE_GAIN * 0.36, f: 480, r: 0.2 };
-    if (phase === 'busy') return { g: BASE_GAIN * 0.26, f: 1600, r: 0.18 };
-    if (phase === 'story') return { g: BASE_GAIN * 0.72, f: 1500, r: 0.3 };
-    return { g: BASE_GAIN, f: 3800, r: 0.28 };
+    if (!bgmOn || muted || document.hidden || volScale <= 0.001) return { g: 0.0001, f: 1800, r: 0.12 };
+    const base = BASE_GAIN * volScale;
+    if (ducking) return { g: Math.max(0.0001, base * 0.14), f: 1100, r: 0.12 };
+    if (ULT_CINE) return { g: Math.max(0.0001, base * 0.14), f: 1200, r: 0.15 };
+    if (PAUSED || (S && S.tour)) return { g: Math.max(0.0001, base * 0.36), f: 480, r: 0.2 };
+    if (phase === 'busy') return { g: Math.max(0.0001, base * 0.26), f: 1600, r: 0.18 };
+    if (phase === 'story') return { g: Math.max(0.0001, base * 0.72), f: 1500, r: 0.3 };
+    return { g: Math.max(0.0001, base), f: 3800, r: 0.28 };
   }
   function applyMix(force) {
     if (!bus || !AC) return;
@@ -478,12 +556,30 @@ const BGM = (() => {
       AC.resume().catch(() => {});
     }
   }
-  function preview(name) {
+  function duck(ms = 950) {
+    if (!bus || !AC || !bgmOn || muted) return;
+    ducking = true;
+    applyMix(true);
+    clearTimeout(duckTimer);
+    duckTimer = setTimeout(() => { ducking = false; applyMix(true); }, ms);
+  }
+  function setVol(v) {
+    volScale = Math.max(0, Math.min(1, Number(v) || 0));
+    applyMix(true);
+  }
+  function beatPhase() {
+    if (!AC || !timer || !bgmOn || muted || document.hidden || curBeatDur <= 0) return 0;
+    const dt = AC.currentTime - beatAnchorT;
+    if (dt < 0) return 0;
+    return (((dt % curBeatDur) + curBeatDur) % curBeatDur) / curBeatDur;
+  }
+  function play(name) {
     if (!TRACKS[name]) return;
-    if (!unlocked) unlock();
+    if (!unlocked && bgmOn && !muted) unlock();
     switchTrack(name);
   }
-  return { start, stop, sync, unlock, preview, get track() { return track; }, get running() { return !!timer; }, tracks: Object.keys(TRACKS) };
+  function preview(name) { play(name); }
+  return { start, stop, sync, unlock, play, preview, duck, setVol, beatPhase, get track() { return track; }, get running() { return !!timer; }, tracks: Object.keys(TRACKS) };
 })();
 
 function renderAudioBtns() {

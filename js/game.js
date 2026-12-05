@@ -5,6 +5,24 @@ Object.entries({ fire: '🔥', water: '💧', wind: '🌪', skull: '☠' })
   .forEach(([k, e]) => document.documentElement.style.setProperty('--ic-' + k, `url("${PXI.url(e)}")`));
 document.documentElement.style.setProperty('--ic-kb', `url("${PXI.url('⌨')}")`);
 PXI.watch(document.body);
+const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+if (typeof shake === 'function') {
+  const _origShake = shake;
+  shake = function(lvl = 1) {
+    if (prefersReducedMotion()) return;
+    if (typeof cfg !== 'undefined' && (cfg.shake === 'off' || cfg.fxLevel === 'reduced')) return;
+    if (typeof cfg !== 'undefined' && cfg.shake === 'light') lvl = Math.min(1, lvl);
+    return _origShake(lvl);
+  };
+}
+if (typeof flash === 'function') {
+  const _origFlash = flash;
+  flash = function(kind) {
+    if (prefersReducedMotion()) return;
+    if (typeof cfg !== 'undefined' && cfg.fxLevel === 'reduced') return;
+    return _origFlash(kind);
+  };
+}
 /* ================= Data ================= */
 // คลังคำ (WORDS, WORD_BANK, BOSS_WORDS, DEF, ULT, KB_TH/KB_EN, WORD_HIST) อยู่ใน words.js
 const DIFF = {
@@ -29,9 +47,9 @@ function elemMult(atk, def) {
   if (!atk || !def || !ELEMENTS[atk] || !ELEMENTS[def]) return 1;
   if (ELEMENTS[atk].beats === def) {
     const base = (R && R.mod && R.mod.elemMult) || 1.5;
-    return activeEndlessMod()?.id === 'chaos' ? Math.max(base, 2.2) : base;
+    return hasMod('chaos') ? Math.max(base, 2.2) : base;
   }
-  if (ELEMENTS[def].beats === atk) return 0.75;
+  if (ELEMENTS[def].beats === atk) return (S && S.running && S.combo >= 20) ? 1 : 0.75;
   return 1;
 }
 
@@ -92,6 +110,26 @@ const ENDLESS_MODS = [
   { id: 'chaos', icon: '🌪️', name: 'คลื่นธาตุแปรปรวน', desc: 'ธาตุแพ้ทาง ×2.2 · ศัตรูสลับธาตุทุกครั้งที่โดนแพ้ทาง' }
 ];
 const activeEndlessMod = () => (R && R.endless && R.endlessMod) ? ENDLESS_MODS.find(m => m.id === R.endlessMod) || null : null;
+const activeMods = () => {
+  if (!R || R.pvp || R.practice) return [];
+  if (R.endless) return R.endlessMod ? [R.endlessMod] : [];
+  return Array.isArray(R.mutators) ? R.mutators : [];
+};
+const hasMod = id => activeMods().includes(id);
+
+/* ================= Elite Affixes & Combat Scrolls ================= */
+const ELITE_AFFIXES = {
+  armored: { id: 'armored', icon: '🛡️', name: 'เกราะหนัก', desc: 'ช่องเร็ว ×0.65 · ช่องแรง ×1.35' },
+  shifter: { id: 'shifter', icon: '🌀', name: 'สลับธาตุ', desc: 'สลับธาตุทุก 3 ครั้งที่โดนตี' },
+  hasted:  { id: 'hasted',  icon: '⚡', name: 'เร่งชาร์จ', desc: 'ชาร์จไว +20% · ช่วงสวนกลับ +0.15 วิ' },
+  trapper: { id: 'trapper', icon: '🪤', name: 'วางกับดัก', desc: 'คำหลอกถี่ขึ้น · ตีช่องอื่นเพื่อทำลาย (+8 ดาเมจ)' }
+};
+const SCROLLS = {
+  ice:   { id: 'scroll_ice',   scrollId: 'ice',   icon: '❄️', name: 'ยันต์แช่แข็ง',  desc: 'หยุดศัตรูชาร์จ 4 วิ (พิมพ์ แช่ / ice)',       price: 25, w: { th: 'แช่',  en: 'ice'   } },
+  clean: { id: 'scroll_clean', scrollId: 'clean', icon: '🧹', name: 'ยันต์ชำระล้าง', desc: 'ล้างคำหลอก + ฟื้น SP +25 (พิมพ์ ล้าง / clean)', price: 20, w: { th: 'ล้าง', en: 'clean' } },
+  surge: { id: 'scroll_surge', scrollId: 'surge', icon: '⚡', name: 'ยันต์เร่งพลัง', desc: 'เกจท่าไม้ตาย +40% ทันที (พิมพ์ เร่ง / surge)', price: 30, w: { th: 'เร่ง', en: 'surge' } }
+};
+const SCROLL_LIST = Object.values(SCROLLS);
 
 /* ================= Run: upgrades ================= */
 const UPGRADES = [
@@ -119,6 +157,7 @@ function letterUpgrade(fixedCh) {
 function upgradeFromSnap(s) {
   if (!s) return null;
   if (s.id === 'potion') return POTION;
+  if (s.id && s.id.startsWith('scroll_')) return SCROLL_LIST.find(x => x.id === s.id) || null;
   if (s.id === 'letter') return letterUpgrade(s.ch);
   return UPGRADES.find(u => u.id === s.id) || null;
 }
@@ -139,7 +178,7 @@ const upPrice = u => u.once ? 50 : 40;
 function fightCoins(st, maxCombo) {
   const acc = st.correct + st.errors ? st.correct / (st.correct + st.errors) : 1;
   const base = 12 + (acc >= .97 ? 12 : acc >= .9 ? 6 : 0) + Math.min(15, Math.floor(maxCombo / 2)) + st.counters * 3 + (FOE.boss ? 20 : 0) + (FOE.elite ? 15 : 0);
-  return activeEndlessMod()?.id === 'long' ? Math.round(base * 1.3) : base;
+  return hasMod('long') ? Math.round(base * 1.3) : base;
 }
 /* ---------- แผนที่แตกทาง ---------- */
 const NODE = {
@@ -196,8 +235,9 @@ function makeFoe(nd) {
   const base = findEnemy(nd.foe);
   if (nd.t === 'boss') return { ...base };
   const el = nd.t === 'elite', sc = 1 + 0.07 * nd.layer;
+  const affix = el ? pick(Object.values(ELITE_AFFIXES)) : null;
   return { ...base, hp: Math.round(base.hp * sc * (el ? 1.25 : 1)), dmg: base.dmg * (1 + 0.03 * nd.layer) * (el ? 1.2 : 1),
-    idle: base.idle * (el ? 0.9 : 1), elite: el, name: (el ? 'ยอด' : '') + base.name };
+    idle: base.idle * (el ? 0.9 : 1), elite: el, affix, name: (el ? 'ยอด' : '') + base.name };
 }
 const nodeName = nd => nd.foe ? (nd.t === 'elite' ? 'ยอด' : '') + (findEnemy(nd.foe)?.name || '') : NODE[nd.t].name;
 const nodeIcon = nd => (nd.t === 'fight' || nd.t === 'boss') && nd.foe ? (findEnemy(nd.foe)?.icon || '👑') : NODE[nd.t].icon;
@@ -934,22 +974,29 @@ const HEROES = {
   airin: {
     id: 'airin', name: 'ไอริน', speaker: '⚡ ไอริน', accent: '#67e8f9',
     titleArt: 'art/title-airin.png', portrait: 'art/portraits/airin.png',
-    perk: '', ultMode: 'frames', ultTag: '✦ ULTIMATE BURST ✦',
+    perk: '⚡ ไอริน · คำเร็ว (⚡) +15% · Speed-Crit ×1.35',
+    ultMode: 'frames', ultTag: '✦ ULTIMATE BURST ✦',
     ultNames: ['คมดาบอักษรผ่าฟากฟ้า', 'เพลงดาบแสงนีออน', 'พายุคีย์บอร์ดทลายฟ้า'],
-    mod: {}
+    resPose: { win: 'art/poses/airin-win-5.png', lose: 'art/poses/airin-hurt-2b.png' },
+    mod: { fast: 1.15, speedCrit: 1.35 }
   },
   phimphon: {
     id: 'phimphon', name: 'โซล่า', speaker: '☀️ โซล่า', accent: '#fbbf24',
     titleArt: 'art/title-phimphon.png?v=20261205', portrait: 'art/portraits/phimphon.png',
     perk: '☀️ โซล่า · คำแรง (🔥) +25% · เกจอัลติไว +20%',
-    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4', ultTag: '✦ SOLAR OVERLOAD ✦',
-    ultTitleAt: 1.9, ultImpactAt: 7.05,
+    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4?v=20261205', ultTag: '✦ SOLAR OVERLOAD ✦', ultClass: 'solar',
+    ultTitleAt: 1.9, ultImpactAt: 9.15,
     ultNames: ['สุริยันถล่มเมือง', 'ดวงอาทิตย์เทียมโอเวอร์โหลด', 'มหาอัคคีสุริยะ'],
+    resPose: { win: 'art/poses/phimphon-win-3.png', lose: 'art/poses/phimphon-hurt-2.png' },
     mod: { heavy: 1.25, ultGain: 1.2 }
   }
 };
 const CFG_KEY = 'typegame.cfg.v1';
-const cfg = { mode: 'th', diff: 'normal', ultCine: 'full', hero: 'airin' };
+const cfg = {
+  mode: 'th', diff: 'normal', ultCine: 'full', hero: 'airin',
+  bgmVol: 80, sfxVol: 100, tickMode: 'thock', fxLevel: 'full', shake: 'full',
+  fontLg: false, haptics: true, decoys: true, parryAssist: false, mutators: []
+};
 try {
   const sc = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
   if (sc) {
@@ -957,18 +1004,48 @@ try {
     if (DIFF[sc.diff]) cfg.diff = sc.diff;
     if (sc.ultCine === 'full' || sc.ultCine === 'skip') cfg.ultCine = sc.ultCine;
     if (HEROES[sc.hero]) cfg.hero = sc.hero;
+    if (typeof sc.bgmVol === 'number') cfg.bgmVol = Math.max(0, Math.min(100, Math.round(sc.bgmVol)));
+    if (typeof sc.sfxVol === 'number') cfg.sfxVol = Math.max(0, Math.min(100, Math.round(sc.sfxVol)));
+    if (sc.tickMode === 'thock' || sc.tickMode === 'synth' || sc.tickMode === 'off') cfg.tickMode = sc.tickMode;
+    if (sc.fxLevel === 'full' || sc.fxLevel === 'reduced') cfg.fxLevel = sc.fxLevel;
+    if (sc.shake === 'full' || sc.shake === 'light' || sc.shake === 'off') cfg.shake = sc.shake;
+    if (typeof sc.fontLg === 'boolean') cfg.fontLg = sc.fontLg;
+    if (typeof sc.haptics === 'boolean') cfg.haptics = sc.haptics;
+    if (typeof sc.decoys === 'boolean') cfg.decoys = sc.decoys;
+    if (typeof sc.parryAssist === 'boolean') cfg.parryAssist = sc.parryAssist;
+    if (Array.isArray(sc.mutators)) cfg.mutators = sc.mutators.filter(id => ENDLESS_MODS.some(m => m.id === id));
   }
 } catch (e) {}
 function heroId() { return (R && R.hero && HEROES[R.hero]) ? R.hero : (HEROES[cfg.hero] ? cfg.hero : 'airin'); }
 function currentHero() { return HEROES[heroId()]; }
-function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify({ mode: cfg.mode, diff: cfg.diff, ultCine: cfg.ultCine, hero: cfg.hero })); } catch (e) {} }
+function saveCfg() {
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify({
+      mode: cfg.mode, diff: cfg.diff, ultCine: cfg.ultCine, hero: cfg.hero,
+      bgmVol: cfg.bgmVol, sfxVol: cfg.sfxVol, tickMode: cfg.tickMode, fxLevel: cfg.fxLevel,
+      shake: cfg.shake, fontLg: cfg.fontLg, haptics: cfg.haptics, decoys: cfg.decoys,
+      parryAssist: cfg.parryAssist, mutators: cfg.mutators
+    }));
+  } catch (e) {}
+}
+function applySettings() {
+  if (typeof BGM !== 'undefined') BGM.setVol?.(cfg.bgmVol / 100);
+  if (typeof SFX !== 'undefined') {
+    SFX.setVol?.(cfg.sfxVol / 100);
+    SFX.setTickMode?.(cfg.tickMode);
+    SFX.setHaptics?.(!!cfg.haptics);
+  }
+  document.body.classList.toggle('font-lg', !!cfg.fontLg);
+  document.body.classList.toggle('fx-reduced', cfg.fxLevel === 'reduced');
+}
 function applyHeroUI() {
   const h = HEROES[cfg.hero] || HEROES.airin;
   const active = currentHero();
-  const isSolar = active.id === 'phimphon';
-  document.body.classList.toggle('hero-phimphon', isSolar);
   const scr = $('#startScr');
-  if (scr) scr.classList.toggle('hero-phimphon', h.id === 'phimphon');
+  for (const id of Object.keys(HEROES)) {
+    document.body.classList.toggle('hero-' + id, active.id === id);
+    if (scr) scr.classList.toggle('hero-' + id, h.id === id);
+  }
   const pn = $('#pName');
   if (pn) pn.textContent = active.name;
   const perk = $('#heroPerk');
@@ -1016,12 +1093,33 @@ const PERKS = [
 const META_EXIT = { th: 'ออก', en: 'back' }, META_RESET = { th: 'รีเซ็ต', en: 'wipe' }, META_OPEN = { th: 'ศาล', en: 'shrine' };
 const perkCost = (p, lv) => p.cost * (lv + 1);
 function loadMeta() {
-  const d = { shards: 0, lv: {}, runs: 0, wins: 0, best: 0, total: 0, endless: 0, miss: {} };
+  const d = { shards: 0, lv: {}, runs: 0, wins: 0, best: 0, total: 0, endless: 0, miss: {},
+    bestWpm: 0, bestAcc: 0, bossClears: {}, pvp: { wins: 0, played: 0 }, endlessByDiff: {} };
   try {
     const o = Object.assign(d, JSON.parse(localStorage.getItem(META_KEY)) || {});
     if (!o.miss || typeof o.miss !== 'object') o.miss = {};
+    if (!o.bossClears || typeof o.bossClears !== 'object') o.bossClears = {};
+    if (!o.pvp || typeof o.pvp !== 'object') o.pvp = { wins: 0, played: 0 };
+    if (!o.endlessByDiff || typeof o.endlessByDiff !== 'object') o.endlessByDiff = {};
     return o;
   } catch (e) { return d; }
+}
+const DIFF_RANK = { easy: 1, normal: 2, hard: 3 };
+function recordCareerStats(wpm, acc, words) {
+  if (!words || words < 1) return;
+  if (wpm > (META.bestWpm || 0)) META.bestWpm = wpm;
+  const rAcc = Math.round(acc * 10) / 10;
+  if (rAcc > (META.bestAcc || 0)) META.bestAcc = rAcc;
+}
+function recordBossClear(bossId, diff, secs, wpm) {
+  if (!bossId) return;
+  META.bossClears = META.bossClears || {};
+  const cur = META.bossClears[bossId] || { count: 0, diff: '', bestSec: 0, bestWpm: 0 };
+  cur.count = (cur.count || 0) + 1;
+  if ((DIFF_RANK[diff] || 0) > (DIFF_RANK[cur.diff] || 0)) cur.diff = diff;
+  if (secs > 0 && (!cur.bestSec || secs < cur.bestSec)) cur.bestSec = secs;
+  if (wpm > (cur.bestWpm || 0)) cur.bestWpm = wpm;
+  META.bossClears[bossId] = cur;
 }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 const META = loadMeta();
@@ -1030,17 +1128,25 @@ const lv = id => META.lv[id] || 0;
 function runShards(win) {
   const parts = [[`ชนะ ${R.cleared} ไฟต์`, R.cleared * 6], [`เหรียญ ${R.earned}`, Math.floor(R.earned / 4)]];
   if (win) parts.push(['พิชิตรัน', 25]);
-  return parts.filter(p => p[1] > 0);
+  const filtered = parts.filter(p => p[1] > 0);
+  const mutN = (!R.endless && Array.isArray(R.mutators)) ? R.mutators.length : 0;
+  if (mutN > 0 && filtered.length) {
+    const sub = filtered.reduce((a, p) => a + p[1], 0);
+    const bonus = Math.max(1, Math.round(sub * 0.15 * mutN));
+    filtered.push([`กฎพิเศษ ×${mutN} (+${mutN * 15}%)`, bonus]);
+  }
+  return filtered;
 }
 function newRun() {
   const h = HEROES[cfg.hero] || HEROES.airin;
-  const mod = Object.assign({ atk: 1, heavy: 1, elemMult: 1.5, forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
+  const mod = Object.assign({ atk: 1, fast: 1, heavy: 1, speedCrit: 1.25, elemMult: 1.5, forgive: false, shieldEvery: 0, counterWin: 0, counterMult: 1,
     ultGain: 1, stamCost: 1, leech: 0, comboCap: 20, letters: {} }, h.mod || {});
   return {
     hero: h.id,
     php: 100 + lv('hp') * 10, pmax: 100 + lv('hp') * 10, shields: 0, coins: lv('coin') * 15, earned: 0, bought: [],
     revive: lv('revive'), revived: false, map: null, at: null, trail: [], cleared: 0, ups: [], taken: {}, time: 0, maxCombo: 0,
-    endlessMod: null, midStorySeen: false, finalBoss: false,
+    endlessMod: null, mutators: Array.isArray(cfg.mutators) ? [...cfg.mutators] : [], scrolls: [],
+    midStorySeen: false, finalBoss: false,
     mod,
     stats: { correct: 0, errors: 0, words: 0, blocks: 0, counters: 0, miss: {} }
   };
@@ -1065,6 +1171,8 @@ function freshState() {
     stamina: 100, tired: false, ult: lv('ult') * 20,
     ultMode: false, ultWord: null, ultTime: 0, ultMax: 0,
     combo: 0, maxCombo: 0, buf: '',
+    wordStartAt: 0, wordMistake: false, burn: null, chillUntil: 0,
+    fireInfuseUntil: 0, enemyFreezeUntil: 0, affixHits: 0, scrollWords: [],
     slots: [null, null, null], def: null,
     enemy: { state: 'idle', t: 3, charge: 0, chargeMax: 1 },
     freeze: 0, activeTime: 0,
@@ -1075,8 +1183,12 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const pickLang = () => cfg.mode === 'bi' ? (Math.random() < 0.5 ? 'th' : 'en') : cfg.mode;
 const comboMult = () => 1 + Math.min(S.combo, R.mod.comboCap) * 0.1;
+const feverTier = () => (!S || !S.running) ? 0 : S.combo >= 20 ? 2 : S.combo >= 10 ? 1 : 0;
 const counterWin = () => Math.min(
-  COUNTER_WINDOW + (S.def ? [...S.def.text].length * COUNTER_PER_CHAR : 0) + R.mod.counterWin + (activeEndlessMod()?.id === 'parry' ? 0.3 : 0),
+  COUNTER_WINDOW + (S.def ? [...S.def.text].length * COUNTER_PER_CHAR : 0) + R.mod.counterWin +
+    (hasMod('parry') ? 0.3 : 0) +
+    (FOE && FOE.affix && FOE.affix.id === 'hasted' ? 0.15 : 0) +
+    (!R.pvp && cfg.parryAssist ? 0.25 : 0),
   S.enemy.chargeMax * 0.6);
 // เริ่มพิมพ์คำกันตอนไหน (เวลาที่เหลือของแถบชาร์จ) — null = ยังไม่เริ่ม / ลบจนว่างแล้ว
 const defEarly = () => S.defStart != null && S.defStart > counterWin() + 0.05;
@@ -1099,12 +1211,15 @@ function targetElem(w) {
   return S ? S.elem : FOE.elem;
 }
 function atkDmg(w, i) {
-  const em = (R && (R.practice || R.pvp)) ? 1 : elemMult(w.elem, targetElem(w));
-  const emod = activeEndlessMod()?.id;
-  const modAtk = emod === 'glass' ? 1.5 : emod === 'long' ? 1.25 : (emod === 'parry' && !S.cBuff ? 0.85 : 1);
-  const cMult = S.cBuff ? (emod === 'parry' ? 3 : 1 + (COUNTER_NEXT - 1) * R.mod.counterMult) : 1;
+  const atkEl = (S && S.fireInfuseUntil && gclock < S.fireInfuseUntil) ? 'fire' : w.elem;
+  const em = (R && (R.practice || R.pvp)) ? 1 : elemMult(atkEl, targetElem(w));
+  const modAtk = (hasMod('glass') ? 1.5 : 1) * (hasMod('long') ? 1.25 : 1) * (hasMod('parry') && !S.cBuff ? 0.85 : 1);
+  const cMult = S.cBuff ? (hasMod('parry') ? 3 : 1 + (COUNTER_NEXT - 1) * R.mod.counterMult) : 1;
   const decMult = w.decree ? 1.65 : 1;
-  return Math.round((3 + w.len * 2.2) * comboMult() * (S.tired ? 0.5 : 1) * R.mod.atk * (i === 2 ? R.mod.heavy : 1) * letterMult(w) * em * cMult * modAtk * decMult);
+  const slotMult = i === 0 ? (R.mod.fast || 1) : i === 2 ? R.mod.heavy : 1;
+  const affixMult = (FOE && FOE.affix && FOE.affix.id === 'armored') ? (i === 0 ? 0.65 : i === 2 ? 1.35 : 1) : 1;
+  const feverDmg = feverTier() >= 2 ? 1.15 : 1;
+  return Math.round((3 + w.len * 2.2) * comboMult() * (S.tired ? 0.5 : 1) * R.mod.atk * slotMult * affixMult * letterMult(w) * em * cMult * modAtk * decMult * feverDmg);
 }
 const TIERS = ['s', 'm', 'l'];
 
@@ -1160,20 +1275,25 @@ function newSlotWord(i, forceSafe) {
     S.slots[i] = w;
     return;
   }
-  const emod = activeEndlessMod()?.id;
-  const tierIdx = emod === 'long' ? Math.min(2, i + 1) : i;
+  const tierIdx = hasMod('long') ? Math.min(2, i + 1) : i;
   for (let k = 0; k < 40; k++) {
     const lang = pickLang();
     let list;
     if (R && R.adaptive && S && S.adaptive && S.adaptive.pool[lang]) {
       list = S.adaptive.pool[lang][TIERS[i]];
+    } else if (CUSTOM_PACK.pool && R && !R.pvp && !R.adaptive) {
+      list = CUSTOM_PACK.pool[TIERS[tierIdx]];
     } else {
-      const pool = Math.random() < (FOE.boss ? 0.85 : 0.7) ? FOE.words[lang] : WORDS[lang];
+      const rPool = Math.random();
+      const pool = rPool < (FOE.boss ? 0.85 : 0.65) ? FOE.words[lang]
+        : (!FOE.boss && rPool < 0.8 && WORD_BANK[lang]) ? WORD_BANK[lang][Math.random() < 0.5 ? 'home' : 'bottom']
+        : WORDS[lang];
       list = pool[TIERS[tierIdx]];
       if (pool !== WORDS[lang] && list.every(t => WORD_HIST.seen(t))) list = WORDS[lang][TIERS[tierIdx]];   // คำธีมหมด → ยืมกองกลางแทนการซ้ำ
     }
     const txt = pick(WORD_HIST.fresh(list));   // ไม่ซ้ำกับคำในไฟต์นี้ + 2 ไฟต์ก่อน (words.js)
-    w = makeWord(txt, lang, 'atk');
+    const wLang = (CUSTOM_PACK.pool && R && !R.pvp && !R.adaptive) ? (isThai(txt[0]) ? 'th' : 'en') : lang;
+    w = makeWord(txt, wLang, 'atk');
     if (!others.some(o => o.text === w.text || normDigit(o.c[0].b) === normDigit(w.c[0].b))) break;
   }
   WORD_HIST.mark(w.text);
@@ -1186,10 +1306,10 @@ function newSlotWord(i, forceSafe) {
     w.elem = pick(fresh.length && Math.random() < 0.7 ? fresh : ELEM_KEYS);
   }
   // คำหลอก (Decoy): สุ่มเกิดได้เฉพาะช่อง 0 หรือ 1 (ทีละไม่เกิน 1 ช่อง, ตั้งแต่ชั้น 2 / ด่าน 2 / ท้าบอส)
-  const canTrap = !forceSafe && R && !R.practice && !R.pvp && i < 2 &&
+  const canTrap = !forceSafe && cfg.decoys !== false && R && !R.practice && !R.pvp && i < 2 &&
     ((R.at && R.at.layer >= 1) || (R.endless && R.wave >= 2) || R.bossMode) &&
     !S.slots.some((x, j) => j !== i && x && x.trap);
-  const trapChance = FOE.boss || FOE.elite ? 0.22 : cfg.diff === 'easy' ? 0.08 : 0.14;
+  const trapChance = (FOE.affix && FOE.affix.id === 'trapper') ? 0.36 : FOE.boss || FOE.elite ? 0.22 : cfg.diff === 'easy' ? 0.08 : 0.14;
   if (canTrap && Math.random() < trapChance) {
     w.trap = true; w.born = gclock; w.elem = null;
   } else {
@@ -1250,12 +1370,13 @@ function dealDamage(dmg, kind = 'atk', power = 0, twinIdx = null) {
 }
 function addUlt(n) {
   const was = S.ult >= 100;
-  const modUlt = activeEndlessMod()?.id === 'blitz' ? 1.3 : 1;
-  S.ult = Math.min(S.tut && S.tut.id !== 'ult' ? 90 : 100, S.ult + n * R.mod.ultGain * modUlt);   // ตอนฝึก เกจยังไม่เต็มก่อนถึงขั้นท่าไม้ตาย
+  const modUlt = hasMod('blitz') ? 1.3 : 1;
+  const feverUlt = feverTier() >= 1 ? 1.15 : 1;
+  S.ult = Math.min(S.tut && S.tut.id !== 'ult' ? 90 : 100, S.ult + n * R.mod.ultGain * modUlt * feverUlt);   // ตอนฝึก เกจยังไม่เต็มก่อนถึงขั้นท่าไม้ตาย
   if (!was && S.ult >= 100) { SFX.ultReady(); toast('ท่าไม้ตายพร้อม! กด Tab'); }
 }
 function addCombo() {
-  const step = activeEndlessMod()?.id === 'blitz' ? 2 : 1;
+  const step = hasMod('blitz') ? 2 : 1;
   for (let k = 0; k < step; k++) {
     S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
     if (R.mod.shieldEvery && S.combo % R.mod.shieldEvery === 0) { S.shields++; fx('msg', '+🛡️ โล่', P, 40, -50); }
@@ -1263,6 +1384,7 @@ function addCombo() {
     else if (S.combo === 10) { fx('gold', '🔥 10 COMBO!', P, 0, -55); SFX.ultReady(); }
     else if (S.combo === 15) fx('gold', '⚡ 15 COMBO!', P, 0, -55);
     else if (S.combo === 20) { fx('gold', '⚡ 20 FEVER!', P, 0, -55); SFX.ultReady(); }
+    if (R.pvp && S.combo > 0 && S.combo % 10 === 0 && typeof pvOnCombo === 'function') pvOnCombo(S.combo);
   }
   if (S.combo >= 2) anim($('#combo'), 'pop', 200);
 }
@@ -1286,35 +1408,58 @@ function trapHit(i) {
   if (S.php <= 0) endFight(false);
 }
 
-function attack(i) {
+function attack(i, speedCrit = false) {
   const w = S.slots[i];
   if (w.trap) return trapHit(i);
-  const em = (R.practice || R.pvp) ? 1 : elemMult(w.elem, targetElem(w));
-  const dmg = atkDmg(w, i), buffed = S.cBuff; S.cBuff = false;
+  const atkEl = (S.fireInfuseUntil && gclock < S.fireInfuseUntil) ? 'fire' : w.elem;
+  const em = (R.practice || R.pvp) ? 1 : elemMult(atkEl, targetElem(w));
+  const scMult = speedCrit ? (R.mod.speedCrit || 1.25) : 1;
+  const dmg = Math.round(atkDmg(w, i) * scMult), buffed = S.cBuff; S.cBuff = false;
   if (R.pvp && i === 2) return pvHeavy(w, dmg);
-  S.lastAtkElem = w.elem; S.lastAtkSuper = em > 1 || !!w.decree;
+  S.lastAtkElem = atkEl; S.lastAtkSuper = em > 1 || !!w.decree;
   addCombo(); S.stats.words++;
-  const emod = activeEndlessMod()?.id;
-  const healAmt = (R.mod.leech || 0) + (emod === 'vamp' ? 2 : 0);
+  const healAmt = (R.mod.leech || 0) + (hasMod('vamp') ? 2 : 0);
   if (healAmt) S.php = Math.min(S.pmax, S.php + healAmt);
-  const power = Math.min(1, w.len / 10 + (em > 1 || w.decree ? 0.3 : 0));
+  const power = Math.min(1, w.len / 10 + (em > 1 || w.decree || speedCrit ? 0.3 : 0));
   SFX.whoosh();
   play(FIG.P, 'attack');
   S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
   setTimeout(() => {
     S.ehpVisAt = 0; S.ehpVis = S.ehp;
-    hurtE(); spark(E, em > 1 || w.decree ? 'blue' : ''); SFX.hit(power);
-    if (em > 1 || w.decree) SFX.crit(); else if (em < 1) SFX.resist();
-    const lbl = (w.decree ? '💥 ทลายประกาศิต! -' + dmg : (buffed ? '⚡' : '') + (em > 1 ? `${ELEMENTS[w.elem].icon} แพ้ทาง! -${dmg}` : em < 1 ? `-${dmg} (ต้าน)` : '-' + dmg));
-    fx(em > 1 || w.decree ? 'gold' : power > 0.6 ? 'big' : 'dmg', lbl, E, rand(-30, 30));
-    hitstop(50 + power * 70); if (power > 0.5 || em > 1 || w.decree) shake(w.decree ? 3 : em > 1 ? 2 : 1);
+    hurtE(); spark(E, em > 1 || w.decree || speedCrit ? 'blue' : ''); SFX.hit(power);
+    if (em > 1 || w.decree || speedCrit) SFX.crit(); else if (em < 1) SFX.resist();
+    const lbl = (w.decree ? '💥 ทลายประกาศิต! -' + dmg : (buffed ? '⚡' : '') + (em > 1 ? `${ELEMENTS[atkEl].icon} แพ้ทาง! -${dmg}` : em < 1 ? `-${dmg} (ต้าน)` : '-' + dmg));
+    fx(em > 1 || w.decree || speedCrit ? 'gold' : power > 0.6 ? 'big' : 'dmg', lbl, E, rand(-30, 30));
+    if (speedCrit) fx('gold', '⚡ CRIT!', E, rand(-20, 20), -36);
+    hitstop(50 + power * 70); if (power > 0.5 || em > 1 || w.decree || speedCrit) shake(w.decree ? 3 : em > 1 ? 2 : 1);
   }, HIT_DELAY);
   addUlt(dmg * 0.8);
   dealDamage(dmg, 'atk', power, w.twin);
-  // กฎพิเศษ Endless (คลื่นธาตุแปรปรวน): โดนแพ้ทางแล้วศัตรูสลับธาตุทันที
-  if (S.running && emod === 'chaos' && em > 1 && !S.twins && S.elem) {
+  // ผลข้างเคียงธาตุเมื่อโจมตีแพ้ทาง (em > 1): ไฟ = Burn 2 ทิก, น้ำ = Chill 4 วิ, ลม = Gust +SP/+Ult
+  if (S.running && em > 1 && !R.practice && !R.pvp) {
+    if (atkEl === 'fire') {
+      S.burn = { ticks: 2, dmg: Math.max(4, Math.round(dmg * 0.12)), nextAt: gclock + 1.2, twin: w.twin };
+    } else if (atkEl === 'water') {
+      S.chillUntil = Math.max(S.chillUntil || 0, gclock + 4.0);
+      fx('msg', '💧 CHILL', E, 0, -52);
+    } else if (atkEl === 'wind') {
+      S.stamina = Math.min(100, S.stamina + 15);
+      addUlt(5);
+      fx('msg', '🌪️ +SP', P, 24, -48);
+    }
+  }
+  // กฎพิเศษ (คลื่นธาตุแปรปรวน): โดนแพ้ทางแล้วศัตรูสลับธาตุทันที
+  if (S.running && hasMod('chaos') && em > 1 && !S.twins && S.elem) {
     S.elem = pick(ELEM_KEYS.filter(e => e !== S.elem));
     fx('msg', `${ELEMENTS[S.elem].icon} สลับธาตุ!`, E, 0, -55);
+  }
+  // Elite Affix: Shifter สลับธาตุทุก 3 ครั้งที่โดนตี
+  if (S.running && FOE.affix && FOE.affix.id === 'shifter' && !S.twins && S.elem) {
+    S.affixHits = (S.affixHits || 0) + 1;
+    if (S.affixHits % 3 === 0) {
+      S.elem = pick(ELEM_KEYS.filter(e => e !== S.elem));
+      fx('msg', `🌀 ${ELEMENTS[S.elem].icon} สลับธาตุ!`, E, 0, -55);
+    }
   }
   // บอสสุดท้ายสลับธาตุทุก 3 การโจมตี
   if (S.running && FOE.bossMech === 'final') {
@@ -1324,8 +1469,13 @@ function attack(i) {
       fx('msg', `${ELEMENTS[S.elem].icon} เปลี่ยนธาตุ!`, E, 0, -55);
     }
   }
-  // ตีคำปกติสำเร็จ → ล้างคำหลอกในช่องอื่นให้หายไปด้วย
-  S.slots.forEach((o, j) => { if (j !== i && o && o.trap) { newSlotWord(j, true); anim($('#s' + j), 'pop', 260); } });
+  // ตีคำปกติสำเร็จ → ล้างคำหลอกในช่องอื่นให้หายไปด้วย (Trapper affix: ทำลายคำหลอกแถม +8 ดาเมจ!)
+  let shatteredTrap = false;
+  S.slots.forEach((o, j) => { if (j !== i && o && o.trap) { shatteredTrap = true; newSlotWord(j, true); anim($('#s' + j), 'pop', 260); } });
+  if (shatteredTrap && S.running && FOE.affix && FOE.affix.id === 'trapper') {
+    fx('gold', '🪤 ทำลายกับดัก! -8', E, 20, -44);
+    dealDamage(8, 'trap', 0.3, w.twin);
+  }
   newSlotWord(i);
   const el = $('#s' + i); anim(el, 'pop', 260);
   tutEvent('attack');
@@ -1346,7 +1496,7 @@ function block() {
     S.cBuff = true;
     SFX.counter();
     setTimeout(() => { play(FIG.P, 'attack'); }, 160);
-    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', activeEndlessMod()?.id === 'parry' ? '⚡ คำต่อไป ×3' : '⚡ คำต่อไป ×2', P, 40, -40); shake(2); hitstop(140); }, 160 + HIT_DELAY);
+    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', hasMod('parry') ? '⚡ คำต่อไป ×3' : '⚡ คำต่อไป ×2', P, 40, -40); shake(2); hitstop(140); }, 160 + HIT_DELAY);
     addUlt(COUNTER_ULT); if (dmg) dealDamage(dmg, 'counter');
     if (R.pvp) pvSend({ t: 'blk', c: 1 });
   } else {
@@ -1360,8 +1510,9 @@ function block() {
 
 function enemyStartCharge() {
   const e = S.enemy;
-  const blitzMult = activeEndlessMod()?.id === 'blitz' ? 0.8 : 1;
-  e.state = 'charge'; e.charge = 0; e.chargeMax = R.pvp ? PVP.charge : DIFF[cfg.diff].charge * FOE.charge * (FOE.boss && cfg.diff === 'hard' ? BOSS_HARD.charge : 1) * blitzMult;
+  const blitzMult = hasMod('blitz') ? 0.8 : 1;
+  const hasteMult = (FOE && FOE.affix && FOE.affix.id === 'hasted') ? 0.8 : 1;
+  e.state = 'charge'; e.charge = 0; e.chargeMax = R.pvp ? PVP.charge : DIFF[cfg.diff].charge * FOE.charge * (FOE.boss && cfg.diff === 'hard' ? BOSS_HARD.charge : 1) * blitzMult * hasteMult;
   if (R.pvp) S.pvDmg = S.pvQ.shift();
   const lang = pickLang();
   const defs = (FOE.def || DEF)[lang];
@@ -1375,7 +1526,7 @@ function enemyStartCharge() {
 }
 
 function enemyHit() {
-  const glassMult = activeEndlessMod()?.id === 'glass' ? 1.5 : 1;
+  const glassMult = hasMod('glass') ? 1.5 : 1;
   const dmg = R.pvp ? S.pvDmg : Math.round(DIFF[cfg.diff].dmg * FOE.dmg * glassMult);
   S.def = null; S.defGoldSeen = false; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
   if (R.pvp) pvSend({ t: 'land', dmg: S.shields > 0 ? 0 : dmg });
@@ -1408,7 +1559,7 @@ function enemyHit() {
 }
 
 function mistake() {
-  S.stats.errors++; tutEvent('mistake');
+  S.stats.errors++; S.wordMistake = true; tutEvent('mistake');
   if (R && R.adaptive && S.adaptive) { S.adaptive.miss++; renderAdaptiveCoach(); }
   S.stamina = Math.max(0, S.stamina - 10 * R.mod.stamCost);
   if (FOE.bossMech === 'stealth') S.stealthPeek = gclock + 0.9;   // พิมพ์ผิดให้แวบเห็นคำกันค้าง
@@ -1421,8 +1572,8 @@ function mistake() {
       fx('bad', `🩸 ฟื้น +${h} HP`, E, 0, -35);
     }
   }
-  // กฎพิเศษ Endless (คำสาปเลือด): พิมพ์ผิดเสียเลือดเล็กน้อย (ไม่ถึงตาย)
-  if (activeEndlessMod()?.id === 'vamp' && S.running && S.php > 1) {
+  // กฎพิเศษ (คำสาปเลือด): พิมพ์ผิดเสียเลือดเล็กน้อย (ไม่ถึงตาย)
+  if (hasMod('vamp') && S.running && S.php > 1) {
     S.php = Math.max(1, S.php - 2);
     fx('hurtp', '-2', P, 24, -22);
   }
@@ -1727,7 +1878,7 @@ function playUltCutscene(dmg, onImpact) {
   clearUltSlots();
   if (S) S.ultCine = true;
   el.hidden = false;
-  el.className = h.id === 'phimphon' ? 'solar' : '';
+  el.className = h.ultClass || '';
   const timers = [];
   if (h.ultMode === 'video' && uv) {
     ufr.hidden = true;
@@ -1768,7 +1919,7 @@ function playUltCutscene(dmg, onImpact) {
       });
     }
     cur.raf = requestAnimationFrame(syncVideo);
-    timers.push(setTimeout(() => { if (ULT_CINE === cur) finishUltCine(); }, 14000));
+    timers.push(setTimeout(() => { if (ULT_CINE === cur) finishUltCine(); }, 15000));
     return;
   }
   if (ufr) ufr.hidden = false;
@@ -1831,7 +1982,10 @@ function tryUlt() {
 }
 function endUlt() { S.ultMode = false; S.ultWord = null; S.buf = ''; kb.value = ''; $('#ultBox').hidden = true; renderWords(); }
 function ultHit() {
-  const dmg = Math.round((30 + S.ultWord.len * 1.6) * comboMult() * R.mod.atk);
+  const hid = heroId();
+  const airinBuff = hid === 'airin' && S.cBuff;
+  if (airinBuff) S.cBuff = false;
+  const dmg = Math.round((30 + S.ultWord.len * 1.6) * comboMult() * R.mod.atk * (airinBuff ? 1.35 : 1));
   addCombo(); S.stats.words++;
   endUlt();
   playUltCutscene(dmg, () => {
@@ -1839,28 +1993,52 @@ function ultHit() {
     SFX.whoosh();
     play(FIG.P, 'attack'); airinUltAt = gclock; flash('white');
     S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
-    setTimeout(() => { S.ehpVisAt = 0; S.ehpVis = S.ehp; hurtE(); spark(E, 'huge'); fx('big', 'ท่าไม้ตาย! -' + dmg, E, 0, -20); shake(3); hitstop(220); }, HIT_DELAY);
+    setTimeout(() => { S.ehpVisAt = 0; S.ehpVis = S.ehp; hurtE(); spark(E, 'huge'); fx('big', (airinBuff ? '⚡ ' : '') + 'ท่าไม้ตาย! -' + dmg, E, 0, -20); shake(3); hitstop(220); }, HIT_DELAY);
     dealDamage(dmg, 'ult', 1);
+    if (S.running && !R.pvp) {
+      if (hid === 'airin') {
+        S.def = null; S.enemy.state = 'idle'; S.enemy.t = idleTime(); E.classList.remove('charging');
+        fx('msg', '⚡ รีเซ็ตจังหวะศัตรู!', E, 0, -52);
+      } else if (hid === 'phimphon') {
+        S.burn = { ticks: 3, dmg: Math.max(6, Math.round(dmg * 0.1)), nextAt: gclock + 1.1, twin: null };
+        S.fireInfuseUntil = gclock + 6.0;
+        fx('gold', '☀️ สุริยันแผดเผา (6 วิ)', P, 0, -52);
+      }
+    }
     tutEvent('ult');
   });
 }
-function ultFail() { if (R.pvp) pvSend({ t: 'ultx' }); endUlt(); play(FIG.P, 'idle'); fx('bad', 'ท่าไม้ตายพลาด!', P, 0, -40); SFX.err(); tutEvent('ultFail'); }
+function ultFail() {
+  const m = S.ultWord ? match(S.buf, S.ultWord) : { n: 0 };
+  const prog = (S.ultWord && S.ultWord.c.length) ? (m.n / S.ultWord.c.length) : 0;
+  const refund = Math.floor(prog * 40);
+  if (R.pvp) pvSend({ t: 'ultx' });
+  endUlt();
+  if (refund > 0) { S.ult = Math.min(100, S.ult + refund); fx('msg', `✨ คืนเกจ +${refund}%`, P, 0, -64); }
+  play(FIG.P, 'idle'); fx('bad', 'ท่าไม้ตายพลาด!', P, 0, -40); SFX.err(); tutEvent('ultFail');
+}
 
 /* ================= Input ================= */
 function candidates() {
   if (S.ultMode) return [S.ultWord];
   const c = S.slots.filter((w, i) => w && !(i === 2 && pvBusy()));
   if (S.def) c.unshift(S.def);
+  if (R && R.pvp && S.pvClash) c.unshift(S.pvClash);
+  if (R && !R.pvp && Array.isArray(S.scrollWords)) S.scrollWords.forEach(sw => sw && c.push(sw));
   return c;
 }
 const validFor = v => candidates().filter(w => match(v, w).ok);
 function revalidate() { if (S.buf && !validFor(S.buf).length) { S.buf = ''; kb.value = ''; } renderWords(); }
 
 function fire(w) {
-  S.buf = ''; kb.value = ''; S.forgiven = false;
+  const elapsed = S.wordStartAt ? (performance.now() - S.wordStartAt) / 1000 : Infinity;
+  const speedCrit = w.kind === 'atk' && !w.trap && w.len >= 2 && !S.wordMistake && elapsed <= Math.max(0.9, w.len * 0.24);
+  S.buf = ''; kb.value = ''; S.forgiven = false; S.wordStartAt = 0; S.wordMistake = false;
   if (w.kind === 'def') block();
   else if (w.kind === 'ult') ultHit();
-  else attack(S.slots.indexOf(w));
+  else if (w.kind === 'clash') { if (typeof pvWinClash === 'function') pvWinClash(); }
+  else if (w.kind === 'scroll') useScroll(w.scrollIdx);
+  else attack(S.slots.indexOf(w), speedCrit);
   E.classList.toggle('charging', !!S.def);
   renderWords();
 }
@@ -1891,8 +2069,10 @@ function checkLayoutMismatch(v, prevBuf, words) {
   return false;
 }
 function onInput() {
+  if (isModalOpen()) { setKb(''); return; }
   if (ULT_CINE) { setKb(''); return; }
   if (PAUSED) return pauseInput();
+  if (phase === 'draft') return draftInput();
   if (phase === 'pick') return pickInput();
   if (phase === 'shop') return shopInput();
   if (phase === 'meta') return metaInput();
@@ -1922,14 +2102,18 @@ function onInput() {
     if (okLast.length) { v = last; ok = okLast; setKb(v); }
   }
   if (v === '' || ok.length) {
+    const prevEmpty = S.buf === '';
     const added = [...v].length - [...S.buf].length;
     S.buf = v; setKb(v);
+    if (v === '') { S.wordStartAt = 0; S.wordMistake = false; }
+    else if (prevEmpty && added > 0) { S.wordStartAt = performance.now(); S.wordMistake = false; }
     if (S.def) {   // จับเวลาเริ่มพิมพ์คำกัน (ลบจนว่าง = เริ่มนับใหม่ได้)
       if (!v || !match(v, S.def).ok) S.defStart = null;
       else if (S.defStart == null) S.defStart = S.enemy.chargeMax - S.enemy.charge;
     }
     if (added > 0) {
-      S.stats.correct += added; S.stamina = Math.max(0, S.stamina - 1.1 * added * R.mod.stamCost);
+      const feverStam = feverTier() >= 1 ? 0.7 : 1;
+      S.stats.correct += added; S.stamina = Math.max(0, S.stamina - 1.1 * added * R.mod.stamCost * feverStam);
       const tKind = S.ultMode ? 'ult' : (S.def && match(v, S.def).ok ? 'def' : 'atk');
       SFX.tick(S.combo + [...v].length, tKind);
     }
@@ -1952,6 +2136,10 @@ function onInput() {
 }
 
 document.addEventListener('keydown', e => {
+  if (isModalOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); closeModals(); }
+    return;
+  }
   if (document.activeElement && document.activeElement !== kb && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   if (ULT_CINE) {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finishUltCine(); }
@@ -2140,13 +2328,15 @@ function cleanupActiveState() {
   if (S) {
     if (S.tour) endTour();
     if (S.tut) tutStop();
-    S.running = false; S.paused = false; S.def = null; S.ultMode = false;
+    S.running = false; S.paused = false; S.def = null; S.ultMode = false; S.burn = null; S.chillUntil = 0; S.fireInfuseUntil = 0; S.enemyFreezeUntil = 0; S.pvClash = null;
   }
-  ST = null; SHOP = null; PK = null; CH = null;
+  ST = null; SHOP = null; PK = null; CH = null; DRAFT = null;
   E.classList.remove('charging');
   $('#game').classList.remove('combat-active');
   arena.classList.remove('low-hp', 'fever1', 'fever2', 'fight-intro');
-  ['#pauseScr', '#pickScr', '#chScr', '#shopScr', '#resultScr', '#metaScr', '#pvpScr', '#defBox', '#ultBox', '#mechBar', '#twinsHud', '#pvOppUlt', '#pvIncoming'].forEach(q => { const el = $(q); if (el) el.hidden = true; });
+  if ($('#combo')) $('#combo').classList.remove('f1', 'f2');
+  ['#pauseScr', '#pickScr', '#chScr', '#shopScr', '#resultScr', '#metaScr', '#pvpScr', '#draftBox', '#defBox', '#ultBox', '#mechBar', '#twinsHud', '#pvOppUlt', '#pvIncoming', '#pvClash', '#scrollBar'].forEach(q => { const el = $(q); if (el) el.hidden = true; });
+  if ($('#pvClash')) $('#pvClash').classList.remove('show');
   clearStageFx();
   hideCineUI();
   updatePauseBtn();
@@ -2168,7 +2358,7 @@ function saveRunSnapshot(stageOverride) {
       maxCombo: R.maxCombo, ups: R.ups, bought: R.bought, taken: R.taken,
       mod: R.mod, stats: R.stats, storyBonus: R.storyBonus || null,
       endless: !!R.endless, wave: R.wave || 0, shopped: R.shopped || 0, bossOrder: R.bossOrder || null,
-      endlessMod: R.endlessMod || null, midStorySeen: !!R.midStorySeen, finalBoss: !!R.finalBoss,
+      endlessMod: R.endlessMod || null, mutators: R.mutators || [], scrolls: R.scrolls || [], midStorySeen: !!R.midStorySeen, finalBoss: !!R.finalBoss,
       map: R.map ? R.map.map(row => row.map(n => ({ layer: n.layer, col: n.col, t: n.t, foe: n.foe || null, y: n.y, next: n.next }))) : null,
       atIdx: R.map && R.at ? [R.at.layer, R.at.col] : null,
       trailIdx: R.map ? R.trail.filter(n => n.col != null).map(n => [n.layer, n.col]) : null,
@@ -2237,7 +2427,7 @@ function continueRun() {
     maxCombo: sr.maxCombo, ups: sr.ups || [], bought: sr.bought || [], taken: sr.taken || {},
     mod: Object.assign(R.mod, sr.mod || {}), stats: Object.assign(R.stats, sr.stats || {}),
     storyBonus: sr.storyBonus || null,
-    endlessMod: sr.endlessMod || null, midStorySeen: !!sr.midStorySeen, finalBoss: !!sr.finalBoss
+    endlessMod: sr.endlessMod || null, mutators: Array.isArray(sr.mutators) ? sr.mutators : [], scrolls: Array.isArray(sr.scrolls) ? sr.scrolls : [], midStorySeen: !!sr.midStorySeen, finalBoss: !!sr.finalBoss
   });
   if (snap.kind === 'endless') {
     R.endless = true; R.wave = sr.wave || 1; R.shopped = sr.shopped || 0; R.bossOrder = sr.bossOrder || null;
@@ -2337,7 +2527,8 @@ function renderWords() {
     if (!w) return;
     el.querySelector('.w').innerHTML = wordHTML(w);
     const elBadge = el.querySelector('.elem');
-    const em = (R && (R.practice || R.pvp)) || w.trap ? 1 : elemMult(w.elem, targetElem(w));
+    const effElem = (!w.trap && S && S.fireInfuseUntil && gclock < S.fireInfuseUntil) ? 'fire' : w.elem;
+    const em = (R && (R.practice || R.pvp)) || w.trap ? 1 : elemMult(effElem, targetElem(w));
     const tags = [];
     if (cfg.mode === 'bi') tags.push(w.lang === 'th' ? 'TH' : 'EN');
     if (S.twins && w.twin != null && S.twins[w.twin]) tags.push(S.twins[w.twin].icon + ' ' + S.twins[w.twin].name);
@@ -2345,8 +2536,8 @@ function renderWords() {
     el.querySelector('.tag').textContent = tags.join(' ');
     el.querySelector('.tier').textContent = w.trap ? '☠️ คำหลอก! อย่าพิมพ์' : w.decree ? '👑 ประกาศิตต่อเนื่อง' : (w.mirror ? '🪞 ◀ กลับด้าน · ' : '') + TIER_LBL[i];
     if (elBadge) {
-      elBadge.innerHTML = w.trap ? '<i>☠️</i><small>หลอก</small>' : (w.elem && ELEMENTS[w.elem] ? `<i>${ELEMENTS[w.elem].icon}</i><small>${ELEMENTS[w.elem].name}</small>` : '');
-      elBadge.style.color = w.trap ? '#fca5a5' : (w.elem && ELEMENTS[w.elem] ? ELEMENTS[w.elem].col : '');
+      elBadge.innerHTML = w.trap ? '<i>☠️</i><small>หลอก</small>' : (effElem && ELEMENTS[effElem] ? `<i>${ELEMENTS[effElem].icon}</i><small>${ELEMENTS[effElem].name}</small>` : '');
+      elBadge.style.color = w.trap ? '#fca5a5' : (effElem && ELEMENTS[effElem] ? ELEMENTS[effElem].col : '');
     }
     const dmgEl = el.querySelector('.dmg');
     if (w.trap) {
@@ -2357,7 +2548,7 @@ function renderWords() {
       dmgEl.className = 'dmg';
     } else {
       const dmg = atkDmg(w, i);
-      const cm = activeEndlessMod()?.id === 'parry' ? 3 : (1 + (COUNTER_NEXT - 1) * R.mod.counterMult);
+      const cm = hasMod('parry') ? 3 : (1 + (COUNTER_NEXT - 1) * R.mod.counterMult);
       dmgEl.textContent = '⚔ ' + dmg + (w.decree ? ' · 💥 ทลายผนึก ×1.65' : '') + (S.cBuff ? ` · ⚡สวน ×${cm}` : '') + (em > 1 ? ` · แพ้ทาง ×${em}` : em < 1 ? ' · ต้าน ×0.75' : '');
       dmgEl.className = 'dmg' + (em > 1 || S.cBuff || w.decree ? ' super' : em < 1 ? ' resist' : '');
     }
@@ -2366,9 +2557,9 @@ function renderWords() {
     el.classList.toggle('decree', !!w.decree);
     el.classList.toggle('mirror', !!w.mirror);
     el.classList.toggle('stealth', !!w.stealth);
-    el.classList.toggle('el-fire', !w.trap && w.elem === 'fire');
-    el.classList.toggle('el-water', !w.trap && w.elem === 'water');
-    el.classList.toggle('el-wind', !w.trap && w.elem === 'wind');
+    el.classList.toggle('el-fire', !w.trap && effElem === 'fire');
+    el.classList.toggle('el-water', !w.trap && effElem === 'water');
+    el.classList.toggle('el-wind', !w.trap && effElem === 'wind');
     el.classList.toggle('super', !w.trap && (em > 1 || !!w.decree));
     el.classList.toggle('off', !!(S.ultMode || (S.buf !== '' && !m.ok) || (i === 2 && pvBusy())));
     el.classList.toggle('lock', !S.ultMode && S.buf !== '' && m.ok);
@@ -2378,6 +2569,11 @@ function renderWords() {
   arena.classList.toggle('hasDef', !!S.def);
   if (S.def) $('#defWord').innerHTML = wordHTML(S.def);
   if (S.ultMode) $('#ultWord').innerHTML = wordHTML(S.ultWord);
+  if (R && R.pvp && S.pvClash && $('#pvClash')) {
+    const cw = $('#pvClash .w');
+    if (cw) cw.innerHTML = wordHTML(S.pvClash);
+  }
+  renderScrolls();
   $('#buf').innerHTML = S.buf ? 'กำลังพิมพ์<b>' + esc(S.buf) + '</b>' : '';
 }
 
@@ -2406,8 +2602,12 @@ function renderHUD() {
   const isLow = !!(S.running && pw <= 30);
   $('#hud .hpbox.p').classList.toggle('low', isLow);
   arena.classList.toggle('low-hp', isLow);
-  arena.classList.toggle('fever1', !!(S.running && S.combo >= 10 && S.combo < 20));
-  arena.classList.toggle('fever2', !!(S.running && S.combo >= 20));
+  const f1 = !!(S.running && S.combo >= 10 && S.combo < 20);
+  const f2 = !!(S.running && S.combo >= 20);
+  arena.classList.toggle('fever1', f1);
+  arena.classList.toggle('fever2', f2);
+  const cEl = $('#combo');
+  if (cEl) { cEl.classList.toggle('f1', f1); cEl.classList.toggle('f2', f2); }
   $('#game').classList.toggle('combat-active', !!(phase === 'fight' && S.running && !S.tut && !(R && R.adaptive)));
   setPortrait();
   // v5: เพชรบอกความคืบหน้าชั้น + ความแม่น/WPM สด (ซ่อนไว้ใน v3/v4 ด้วย CSS)
@@ -2448,13 +2648,16 @@ function renderHUD() {
   // แถบสถานะ: Adaptive Training / บอสพิเศษ & บอสสุดท้าย / กฎพิเศษ Endless / Key Hint ภูตตัวเลข
   const mb = $('#mechBar');
   const emod = activeEndlessMod();
+  const affix = FOE && FOE.affix;
+  const mutList = (!R.endless && !R.pvp && !R.practice && Array.isArray(R.mutators) && R.mutators.length) ? R.mutators : null;
   const numHint = !FOE.bossMech && !(R && R.adaptive) ? getThaiNumHint() : '';
-  const hasMech = !!(S.running && ((R && R.adaptive && S.adaptive) || FOE.bossMech || emod || numHint));
+  const hasMech = !!(S.running && ((R && R.adaptive && S.adaptive) || FOE.bossMech || affix || emod || mutList || numHint));
   arena.classList.toggle('hasMech', hasMech);
   if (hasMech) {
     mb.hidden = false;
     const mc = (R && R.adaptive && S.adaptive) ? 'adaptive'
       : FOE.bossMech ? (FOE.bossMech + (S.enraged ? ' rage' : ''))
+      : affix ? 'endless'
       : numHint ? 'numhint'
       : 'endless';
     if (mb.className !== mc) mb.className = mc;
@@ -2473,8 +2676,13 @@ function renderHUD() {
     } else if (FOE.bossMech === 'mirror') mset('MIRROR', '🪞', S.enraged ? 'โหมดกระจกเต็มรูปแบบ — อ่านขวาไปซ้ายทุกช่อง!' : 'จอมกระจก — อ่านคำกลับด้านจากขวาไปซ้าย แล้วพิมพ์คำจริง');
     else if (FOE.bossMech === 'stealth') mset('STEALTH', '👁️', 'ภูตล่องหน — คำจะค่อยๆ จางหาย จำแล้วพิมพ์สัมผัส!');
     else if (FOE.bossMech === 'twins') mset('TWINS', '👯', 'บอสแฝด — ดูเป้าหมาย 🔴 อัคคี / 🔵 วารี ที่มุมขวาของแต่ละช่อง');
+    else if (affix) mset('ELITE', affix.icon, `${affix.name} — ${affix.desc}`);
     else if (numHint) mset('KEY HINT', '⌨', numHint);
     else if (emod) mset(emod.name, emod.icon, emod.desc);
+    else if (mutList) {
+      const ms = mutList.map(id => ENDLESS_MODS.find(x => x.id === id)).filter(Boolean);
+      mset('MUTATOR', '🔥', ms.map(x => `${x.icon} ${x.name}`).join(' · '), `+${ms.length * 15}% 💎`);
+    }
   } else mb.hidden = true;
 
   if (S.def) {
@@ -2485,7 +2693,7 @@ function renderHUD() {
     if (gold && !early && !S.defGoldSeen && S.running) { S.defGoldSeen = true; SFX.parryGold(); }
     $('#defBox').classList.toggle('counter', gold && !early);
     $('#defBox').classList.toggle('early', gold && early);
-    const px = activeEndlessMod()?.id === 'parry' ? '×3' : '×2';
+    const px = hasMod('parry') ? '×3' : '×2';
     setText($('#defBox .lbl'), gold && early ? 'เริ่มพิมพ์ก่อนช่วงทอง = กันได้ แต่ไม่สวนกลับ' : gold ? `⚡ เริ่มพิมพ์ตอนนี้ให้จบทัน = สวนกลับ (คำต่อไป ${px})` : R.pvp ? `คู่แข่งปล่อยท่าหนัก ${S.pvDmg}! พิมพ์เพื่อกัน` : 'ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน');
   }
   if (S.ultMode) {
@@ -2519,14 +2727,24 @@ function update(dt) {
   S.stamina = Math.min(100, S.stamina + 14 * dt);
   if (S.stamina <= 0 && !S.tired) { S.tired = true; SFX.tired(); fx('bad', '💨 เหนื่อย! ×0.5', P, 0, -45); renderWords(); }
   if (S.tired && S.stamina >= 40) { S.tired = false; renderWords(); }
+  // ธาตุไฟ (Burn DoT): สร้างดาเมจเผาไหม้ต่อเนื่อง 2 ทิก (ทุก 1.2 วิ)
+  if (S.burn && S.burn.ticks > 0 && gclock >= S.burn.nextAt) {
+    const bd = S.burn.dmg, bt = S.burn.twin;
+    S.burn.ticks--;
+    S.burn.nextAt = gclock + 1.2;
+    if (S.burn.ticks <= 0) S.burn = null;
+    fx('dmg', `🔥 -${bd}`, E, rand(-25, 25), -20);
+    dealDamage(bd, 'burn', 0.2, bt);
+    if (!S.running) return;
+  }
   // คำหลอกหมดอายุอัตโนมัติใน 6.5 วิ (ถ้าไม่ได้กำลังพิมพ์ค้างอยู่)
   let trapRefreshed = false;
   S.slots.forEach((w, i) => {
     if (w && w.trap && gclock - w.born >= 6.5 && (!S.buf || !match(S.buf, w).ok)) { newSlotWord(i, true); trapRefreshed = true; }
   });
   if (trapRefreshed) renderWords();
-  // บอสล่องหน: ค่อยๆ จางคำในแต่ละช่อง (มีจังหวะแวบให้เห็นทุก ~5.5 วิ หรือตอนพิมพ์ผิด)
-  if (FOE.bossMech === 'stealth') {
+  // บอสล่องหน / PvP คำพรางตา: ค่อยๆ จางคำในช่องที่เป็น stealth
+  if (FOE.bossMech === 'stealth' || S.slots.some(w => w && w.stealth)) {
     const vis = S.enraged ? 1.5 : 2.2, peek = gclock < S.stealthPeek || (gclock % 5.5) > 4.9;
     S.slots.forEach((w, i) => {
       const el = $('#s' + i);
@@ -2546,9 +2764,11 @@ function update(dt) {
   if ((S.tut && !S.tut.enemyOn) || (R && R.adaptive)) return;   // ตอนฝึก ศัตรูโจมตีเฉพาะขั้นป้องกัน / Adaptive ไม่ชาร์จตี
   if (S.introT > 0) { S.introT = Math.max(0, S.introT - dt); if (S.introT === 0) arena.classList.remove('fight-intro'); return; }
   if (S.graceResume > 0) { S.graceResume = Math.max(0, S.graceResume - dt); return; }
+  if (S.enemyFreezeUntil && gclock < S.enemyFreezeUntil) return;
   const e = S.enemy;
+  const chillMult = (S.chillUntil && gclock < S.chillUntil) ? 0.8 : 1;
   if (e.state === 'idle') { if (R.pvp ? S.pvQ.length : (e.t -= dt) <= 0) enemyStartCharge(); }
-  else if (e.state === 'charge') { e.charge += dt; if (e.charge >= e.chargeMax) enemyHit(); }
+  else if (e.state === 'charge') { e.charge += dt * chillMult; if (e.charge >= e.chargeMax) enemyHit(); }
 }
 let last = 0;
 function loop(ts) {
@@ -2789,6 +3009,8 @@ function startFight(restore) {
   [0, 1, 2].forEach(i => { const el = $('#s' + i); if (el) el.style.removeProperty('--fade'); newSlotWord(i); });
   if (FOE.bossMech === 'swap') rollKeySwap(true);
   phase = 'fight'; loadUltFrames();
+  if (FOE && (FOE.id === 'overlord' || FOE.finalBoss) && typeof BGM !== 'undefined') BGM.play?.('overlord');
+  initFightScrolls();
   S.running = true; S.stats.start = performance.now();
   P.className = 'fighter'; E.className = 'fighter';
   $('#pickScr').hidden = true; $('#ultBox').hidden = true; $('#pauseScr').hidden = true;
@@ -2814,11 +3036,14 @@ function startFight(restore) {
 function endFight(win) {
   if (!S.running) return;
   S.running = false; S.stats.end = performance.now();
-  S.def = null; E.classList.remove('charging'); $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#mechBar').hidden = true; $('#twinsHud').hidden = true;
+  S.def = null; S.burn = null; S.chillUntil = 0; S.fireInfuseUntil = 0; S.enemyFreezeUntil = 0; S.pvClash = null; E.classList.remove('charging'); $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#mechBar').hidden = true; $('#twinsHud').hidden = true;
   if ($('#pvOppUlt')) $('#pvOppUlt').hidden = true;
   if ($('#pvIncoming')) $('#pvIncoming').hidden = true;
+  if ($('#pvClash')) { $('#pvClash').hidden = true; $('#pvClash').classList.remove('show'); }
+  if ($('#scrollBar')) $('#scrollBar').hidden = true;
   $('#game').classList.remove('combat-active');
   arena.classList.remove('low-hp', 'fever1', 'fever2', 'fight-intro');
+  if ($('#combo')) $('#combo').classList.remove('f1', 'f2');
   if (R.pvp) return pvEnd(win);
   // รวมสถิติเข้ารัน + สะสมแป้นที่พลาดบ่อยลง META.miss เพื่อใช้ในโหมด Adaptive Training
   const st = S.stats, T = R.stats;
@@ -2936,6 +3161,8 @@ function shopStock() {
   pool.push(letterUpgrade());
   const items = shuffle(pool).slice(0, 3).map(up => ({ up, price: upPrice(up) }));
   items.push({ up: POTION, price: POTION.price });
+  const sc = pick(SCROLL_LIST);
+  items.push({ up: sc, price: sc.price });
   return assignShopWords(items);
 }
 function showShop(savedShop) {
@@ -3010,6 +3237,9 @@ function shopDo(o) {
     return;
   }
   const price = o === SHOP.roll ? SHOP.rollCost : o.price;
+  if (o.up && o.up.scrollId && (R.scrolls || []).length >= 2) {
+    catSay('poor', 'poor'); SFX.err(); anim($('#shopCards'), 'err', 230); toast('พกยันต์ได้สูงสุด 2 ใบ'); renderShop(); return;
+  }
   if (R.coins < price) { catSay('poor', 'poor'); SFX.err(); anim($('#shopCards'), 'err', 230); renderShop(); return; }
   R.coins -= price;
   if (o === SHOP.roll) {
@@ -3017,8 +3247,13 @@ function shopDo(o) {
     saveRunSnapshot('shop');
     tone(700, 0.08, 'triangle', 0.1); renderShop(true); return;
   }
-  o.up.apply(R.mod, R);
-  if (o.up !== POTION) { R.taken[o.up.id] = (R.taken[o.up.id] || 0) + 1; R.ups.push(o.up.icon + ' ' + o.up.name); }
+  if (o.up.scrollId) {
+    R.scrolls = R.scrolls || [];
+    R.scrolls.push(o.up.scrollId);
+  } else {
+    o.up.apply(R.mod, R);
+    if (o.up !== POTION) { R.taken[o.up.id] = (R.taken[o.up.id] || 0) + 1; R.ups.push(o.up.icon + ' ' + o.up.name); }
+  }
   R.bought.push(o.up.icon + ' ' + o.up.name);
   R.php = Math.min(R.php, R.pmax);
   o.sold = true; catSay('buy', 'wave');
@@ -3035,11 +3270,10 @@ function shuffle(a) {
 function setResHeroPose(win) {
   const el = $('#resHeroPose');
   if (!el) return;
-  const id = heroId();
-  el.src = id === 'phimphon'
-    ? (win ? 'art/poses/phimphon-win-3.png' : 'art/poses/phimphon-hurt-2.png')
-    : (win ? 'art/poses/airin-win-5.png' : 'art/poses/airin-hurt-2b.png');
-  el.alt = currentHero().name;
+  const h = currentHero();
+  const pose = h.resPose || HEROES.airin.resPose;
+  el.src = win ? pose.win : pose.lose;
+  el.alt = h.name;
   el.hidden = false;
 }
 function setResRank(win, acc, wpm) {
@@ -3129,7 +3363,9 @@ function showResult(win) {
   const secs = Math.round(R.time / 1000);
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   if (R.bossMode) {
-    const reward = FOE.finalBoss ? 30 : 15;
+    const baseReward = FOE.finalBoss ? 30 : 15;
+    const mutN = Array.isArray(R.mutators) ? R.mutators.length : 0;
+    const reward = mutN ? Math.round(baseReward * (1 + 0.15 * mutN)) : baseReward;
     $('#resTitle').textContent = win ? `👑 โค่น${FOE.name}!` : 'แพ้...';
     $('#resSub').textContent = `${FOE.finalBoss ? 'ท้าดวลบอสสุดท้าย' : 'ท้าดวลบอส'} ${FOE.icon} ${FOE.name} · ความยาก${DIFF[cfg.diff].label} · ${{ th: 'ไทยล้วน', en: 'อังกฤษล้วน', bi: 'สองภาษา' }[cfg.mode]}`;
     $('#resPath').innerHTML = '';
@@ -3138,10 +3374,13 @@ function showResult(win) {
       stat(st.words, 'คำที่โจมตี') + stat(`${st.blocks}/${st.counters}`, 'กัน / สวนกลับ') +
       stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลาในไฟต์');
     let gainHtml = `ยังไม่ได้เศษคริสตัล — โค่นบอสให้ได้เพื่อรับ ${reward} 💎`;
+    recordCareerStats(wpm, acc, st.words);
     if (win) {
-      META.shards += reward; META.total += reward; saveMeta();
+      recordBossClear(FOE.id, cfg.diff, secs, wpm);
+      META.shards += reward; META.total += reward;
       gainHtml = `<span class="shard">+${reward} 💎</span> โบนัสท้าดวลบอส · มีทั้งหมด <span class="shard">${META.shards} 💎</span>`;
     }
+    saveMeta();
     const rg = $('#resGain'); rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
     $('#resUps').innerHTML = '—';
     $('#againBtn').innerHTML = '🔄 เล่นใหม่ <kbd>Enter</kbd>';
@@ -3168,7 +3407,11 @@ function showResult(win) {
     stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลาในไฟต์') +
     stat(`${R.earned}`, 'เหรียญที่หาได้');
   const parts = runShards(win), gain = parts.reduce((a, p) => a + p[1], 0);
-  META.shards += gain; META.total += gain; META.runs++; if (win) META.wins++; META.best = Math.max(META.best, R.cleared); saveMeta();
+  const floorReached = win ? MAP_LAYERS : Math.min(MAP_LAYERS, ((R.at && R.at.layer) || 0) + 1);
+  META.shards += gain; META.total += gain; META.runs++; if (win) META.wins++; META.best = Math.max(META.best, floorReached);
+  recordCareerStats(wpm, acc, st.words);
+  if (win && FOE && FOE.boss) recordBossClear(FOE.id, cfg.diff, secs, wpm);
+  saveMeta();
   const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักไฟต์ก่อนนะ') +
     (R.ending === 'true' ? ' · <span class="shard">👑 โบนัสฉากจบแท้ +40 💎</span>' : '') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
     (R.revived ? ' · 🪽 ใช้ขนนกฟีนิกซ์แล้ว' : '');
@@ -3192,10 +3435,14 @@ let MT = null, MENU_BUF = '';
 const metaLang = () => cfg.mode === 'en' ? 'en' : 'th';
 function renderMetaBar() {
   const n = Object.keys(META.endings || {}).length;
+  const bcN = Object.keys(META.bossClears || {}).length;
   $('#startMeta').innerHTML = `<span class="shard">💎 <b>${META.shards}</b></span>` + (META.runs
     ? `<span>เล่น <b>${META.runs}</b> รัน</span><span>พิชิต <b>${META.wins}</b></span><span>ไกลสุด <b>${META.best}</b> ชั้น</span>` +
       (n ? `<span>ฉากจบ <b>${n}/${Object.keys(ENDINGS).length}</b></span>` : '')
     : META.endless ? '' : '<span>ยังไม่เคยเล่น — ลุยรันแรกเลย!</span>') + (META.endless ? `<span>♾ ไกลสุด <b>${META.endless}</b> ด่าน</span>` : '') +
+    (META.bestWpm ? `<span>⚡ <b>${META.bestWpm}</b> WPM</span>` : '') +
+    (bcN ? `<span>👑 บอส <b>${bcN}/${BOSS_IDS.length + 1}</b></span>` : '') +
+    (META.pvp && META.pvp.played ? `<span>⚔ PvP <b>${META.pvp.wins}/${META.pvp.played}</b></span>` : '') +
     `<button type="button" class="ts-chip" id="storyChip" title="เปิดโรงฉายเนื้อเรื่อง 4 องก์">📖 เนื้อเรื่อง</button>`;
   const sc = $('#storyChip');
   if (sc) sc.onclick = showStoryTheater;
@@ -3449,36 +3696,87 @@ function endlessFoe(w) {
   }
   const prev = R.trail.length && R.trail[R.trail.length - 1].foe;
   const base = pick(ENEMIES.filter(e => !e.boss && e.id !== prev)), el = w % ENDLESS_ELITE === 0;
+  const affix = el ? pick(Object.values(ELITE_AFFIXES)) : null;
   return { nd: { t: el ? 'elite' : 'fight', foe: base.id, layer: sc },
     foe: { ...base, hp: Math.round(base.hp * (1 + 0.1 * sc) * (el ? 1.25 : 1)), dmg: base.dmg * Math.min(2.2, 1 + 0.05 * sc) * (el ? 1.2 : 1),
-      idle: base.idle * Math.max(0.6, 1 - 0.02 * sc) * (el ? 0.9 : 1), elite: el, name: (el ? 'ยอด' : '') + base.name } };
+      idle: base.idle * Math.max(0.6, 1 - 0.02 * sc) * (el ? 0.9 : 1), elite: el, affix, name: (el ? 'ยอด' : '') + base.name } };
 }
-function rollEndlessMod() {
-  const pool = ENDLESS_MODS.filter(m => m.id !== R.endlessMod);
-  const chosen = pick(pool.length ? pool : ENDLESS_MODS);
-  R.endlessMod = chosen.id;
-  return chosen;
+let DRAFT = null;
+function showEndlessDraft() {
+  phase = 'draft';
+  const pool = shuffle(ENDLESS_MODS.filter(m => m.id !== R.endlessMod));
+  const picks = pool.slice(0, 2);
+  DRAFT = {
+    buf: '',
+    opts: picks.map((m, i) => ({
+      mod: m,
+      ws: [makeWord(String(i + 1), 'en', 'draft'), makeWord(m.id, 'en', 'draft')],
+      disp: makeWord(String(i + 1), 'en', 'draft')
+    }))
+  };
+  $('#draftSub').textContent = `ด่าน ${R.wave + 1}–${R.wave + ENDLESS_BOSS} · พิมพ์ 1 / 2 หรือคลิกการ์ดเพื่อเลือกกฎ (+25 🪙)`;
+  $('#draftCards').innerHTML = DRAFT.opts.map((o, i) =>
+    `<button type="button" class="upc draft-card" data-i="${i}"><div class="ic">${o.mod.icon}</div><div class="nm">${esc(o.mod.name)}</div>` +
+    `<div class="ds">${esc(o.mod.desc)}</div><div class="w"></div></button>`).join('');
+  $('#draftCards').querySelectorAll('.draft-card').forEach(b => b.onclick = () => pickEndlessDraft(DRAFT.opts[+b.dataset.i]));
+  $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true;
+  $('#draftBox').hidden = false; enterScr($('#draftBox'));
+  updatePauseBtn(); kb.value = ''; renderDraft(); blurKB(); focusKB();
+}
+function renderDraft() {
+  if (!DRAFT) return;
+  $('#draftCards').querySelectorAll('.draft-card').forEach((el, i) => {
+    const o = DRAFT.opts[i];
+    const ok = o.ws.some(w => match(DRAFT.buf, w).ok);
+    const wEl = el.querySelector('.w');
+    if (wEl) wEl.innerHTML = wordHTML(o.disp, match(DRAFT.buf, o.disp).ok ? DRAFT.buf : '');
+    el.classList.toggle('off', DRAFT.buf !== '' && !ok);
+    el.classList.toggle('lock', DRAFT.buf !== '' && ok);
+  });
+}
+function draftInput() {
+  if (!DRAFT) return;
+  const v = kb.value.replace(/[`~_\s]/g, '');
+  const ok = DRAFT.opts.filter(o => o.ws.some(w => match(v, w).ok));
+  if (v === '' || ok.length) {
+    if ([...v].length > [...DRAFT.buf].length) SFX.tick([...v].length);
+    DRAFT.buf = v; kb.value = v;
+    const done = ok.find(o => o.ws.some(w => match(v, w).full));
+    if (done) pickEndlessDraft(done); else renderDraft();
+    return;
+  }
+  kb.value = DRAFT.buf; SFX.err(); anim($('#draftCards'), 'err', 230);
+}
+function pickEndlessDraft(o) {
+  if (phase !== 'draft' || !o) return;
+  DRAFT = null; kb.value = '';
+  $('#draftBox').hidden = true;
+  R.endlessMod = o.mod.id; R.draftedWave = R.wave + 1;
+  R.coins += 25; R.earned += 25;
+  SFX.uiOk();
+  endlessNext(o.mod);
 }
 function startEndless() {
   clearSavedRun();
   if (HELP) showHelp(false);
   PAUSED = false; $('#pauseScr').hidden = true;
-  R = newRun(); R.endless = true; R.wave = 0; R.shopped = 0; R.endlessMod = null;
+  R = newRun(); R.endless = true; R.wave = 0; R.shopped = 0; R.endlessMod = null; R.mutators = [];
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   ST = null; hideCineUI();
   endlessNext();
 }
-function endlessNext() {
+function endlessNext(pickedMod) {
   if (R.wave && R.wave % ENDLESS_BOSS === 0 && R.shopped !== R.wave) { R.shopped = R.wave; return showShop(); }
+  if (!pickedMod && R.wave >= ENDLESS_BOSS && R.wave % ENDLESS_BOSS === 0 && R.draftedWave !== R.wave + 1) {
+    return showEndlessDraft();
+  }
   R.wave++;
-  let newMod = null;
-  // หมุนเวียนกฎพิเศษทุก 5 ด่าน เริ่มตั้งแต่ด่าน 6 (หลังจบบอส+ร้านชุดแรก)
-  if (R.wave >= 6 && (R.wave - 1) % ENDLESS_BOSS === 0) newMod = rollEndlessMod();
+  const newMod = pickedMod || null;
   const { nd, foe } = endlessFoe(R.wave);
   R.at = nd; R.trail.push(nd); FOE = foe;
-  $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true;
+  $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true; $('#draftBox').hidden = true;
   startFight();
-  if (newMod) banner(`♾ กฎพิเศษด่าน ${R.wave}–${R.wave + ENDLESS_BOSS - 1}`, `${newMod.icon} ${newMod.name} — ${newMod.desc}`);
+  if (newMod) banner(`♾ กฎพิเศษด่าน ${R.wave}–${R.wave + ENDLESS_BOSS - 1}`, `${newMod.icon} ${newMod.name} — ${newMod.desc} (+25 🪙)`);
   if (R.wave > 1 && R.wave === META.endless + 1) toast('🏆 ทำลายสถิติเดิมแล้ว!');
 }
 const again = () => (R && R.bossMode ? () => startBossChallenge(R.bossId) : R && R.endless ? startEndless : () => startRun(true))();
@@ -3501,7 +3799,11 @@ function showEndlessResult() {
     stat(st.words, 'คำที่โจมตี') + stat(`${st.blocks}/${st.counters}`, 'กัน / สวนกลับ') +
     stat(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'เวลาในไฟต์') + stat(`${R.earned}`, 'เหรียญที่หาได้');
   const parts = runShards(false), gain = parts.reduce((a, p) => a + p[1], 0);
-  META.shards += gain; META.total += gain; META.endless = Math.max(prev, R.cleared); saveMeta();
+  META.shards += gain; META.total += gain; META.endless = Math.max(prev, R.cleared);
+  META.endlessByDiff = META.endlessByDiff || {};
+  META.endlessByDiff[cfg.diff] = Math.max(META.endlessByDiff[cfg.diff] || 0, R.cleared);
+  recordCareerStats(wpm, acc, st.words);
+  saveMeta();
   const rg = $('#resGain'), gainHtml = (gain ? `<span class="shard">+${gain} 💎</span> เศษคริสตัล (${parts.map(p => `${esc(p[0])} +${p[1]}`).join(' · ')})` : 'ยังไม่ได้เศษคริสตัล — ชนะสักด่านก่อนนะ') + ` · มีทั้งหมด <span class="shard">${META.shards} 💎</span>` +
     (R.revived ? ' · 🪽 ใช้ขนนกฟีนิกซ์แล้ว' : '');
   rg.dataset.base = gainHtml; rg.innerHTML = gainHtml;
@@ -3641,7 +3943,7 @@ function coach(prog, ok) { $('#coachProg').innerHTML = prog || ''; $('#coach').c
 function startPractice() {
   if (HELP) showHelp(false);
   PAUSED = false; $('#pauseScr').hidden = true;
-  R = newRun(); R.practice = true; R.adaptive = false; R.at = { layer: 0 }; R.trail = [R.at];
+  R = newRun(); R.practice = true; R.adaptive = false; R.mutators = []; R.at = { layer: 0 }; R.trail = [R.at];
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = true; SHOP = null;
   ST = null; hideCineUI();
   FOE = ENEMIES[0];
@@ -3829,16 +4131,22 @@ const BOSS_PICK_W = {
 function showBossSelect() {
   if (HELP) showHelp(false);
   $('#startScr').hidden = true; $('#resultScr').hidden = true;
+  const bossClearTag = id => {
+    const c = META.bossClears && META.bossClears[id];
+    if (!c || !c.count) return '';
+    const dl = c.diff && DIFF[c.diff] ? DIFF[c.diff].label : '';
+    return ` · ✓ ชนะ ×${c.count}${dl ? ` (${dl})` : ''}`;
+  };
   const opts = BOSS_IDS.map(id => {
     const b = ENEMIES.find(e => e.id === id);
     const el = b.bossMech === 'twins' ? '🔴 แพ้ 💧 · 🔵 แพ้ 🌪️' : `${ELEMENTS[b.elem].icon} แพ้ ${ELEMENTS[ELEMENTS[b.elem].weak].icon}`;
-    return { icon: b.icon, art: `art/portraits/${id}.png`, name: b.name, desc: `${el} · ${trait(b)}`, word: BOSS_PICK_W[id], fn: () => startBossChallenge(id), end: 1 };
+    return { icon: b.icon, art: `art/portraits/${id}.png`, name: b.name, desc: `${el}${bossClearTag(id)} · ${trait(b)}`, word: BOSS_PICK_W[id], fn: () => startBossChallenge(id), end: 1 };
   });
   opts.push({ icon: '🏠', name: 'กลับ Lobby', desc: 'กลับหน้าแรก', word: { th: 'ออก', en: 'back' }, fn: toMenu, end: 1 });
   showChoice({ title: '👑 ท้าดวลบอส', sub: 'เลือกบอสที่อยากสู้ได้เลย (ชนะรับ +15 💎 · บอสสุดท้าย +30 💎) — พิมพ์คำใต้การ์ดเพื่อเลือก', lobbyMenu: true, opts });
   $('#chTop').innerHTML = `<button type="button" class="fb-banner" id="finalBossBtn">` +
     `<img src="${OVERLORD_PORT}" alt="${esc(FINAL_BOSS.name)}">` +
-    `<div class="fb-info"><div class="fb-tag">FINAL BOSS · +30 💎</div><div class="fb-nm">👑 ${esc(FINAL_BOSS.name)}</div><div class="fb-ds">${esc(trait(FINAL_BOSS))}</div></div>` +
+    `<div class="fb-info"><div class="fb-tag">FINAL BOSS · +30 💎${esc(bossClearTag('overlord'))}</div><div class="fb-nm">👑 ${esc(FINAL_BOSS.name)}</div><div class="fb-ds">${esc(trait(FINAL_BOSS))}</div></div>` +
     `<span class="fb-cta">⚔ ท้าดวลเลย <span class="w"></span></span></button>`;
   $('#finalBossBtn').onclick = () => startBossChallenge('overlord');
   const fbLang = metaLang();
@@ -3888,8 +4196,228 @@ $('#pauseUltBtn').onclick = toggleUltCine;
 $('#pvpBtn').onclick = () => showPvp();
 $('#helpBtn').onclick = () => showHelp(true); $('#helpClose').onclick = () => showHelp(false);
 $('#metaBtn1').onclick = showMeta; $('#metaBtn2').onclick = showMeta;
-document.querySelector('[data-group=mode]').addEventListener('click', () => { MENU_BUF = ''; kb.value = ''; renderMetaBar(); });
-syncCfgUI(); renderMetaBar(); focusKB();
+document.querySelector('[data-group=mode]').addEventListener('click', () => { MENU_BUF = ''; kb.value = ''; renderMetaBar(); syncPatchUI(); });
+/* ================= Combat Scrolls, Settings Modal & Custom Word Pack ================= */
+function initFightScrolls() {
+  if (!S) return;
+  const list = (R && !R.pvp && !R.practice && Array.isArray(R.scrolls)) ? R.scrolls : [];
+  const L = metaLang();
+  S.scrollWords = list.map((sid, idx) => {
+    const def = SCROLLS[sid];
+    if (!def) return null;
+    const w = makeWord(def.w[L], L, 'scroll');
+    w.scrollId = sid; w.scrollIdx = idx;
+    return w;
+  }).filter(Boolean);
+  renderScrolls();
+}
+function renderScrolls() {
+  const bar = $('#scrollBar');
+  if (!bar) return;
+  const list = (S && S.running && R && !R.pvp && Array.isArray(S.scrollWords)) ? S.scrollWords : [];
+  if (!list.length) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.innerHTML = list.map((w, idx) => {
+    const def = SCROLLS[w.scrollId];
+    const m = match(S.buf, w);
+    const lock = S.buf !== '' && m.ok;
+    return `<button type="button" class="scroll-pill ready${lock ? ' lock' : ''}" data-si="${idx}" title="${esc(def.desc)}">` +
+      `<span class="ic">${def.icon}</span><span class="nm">${esc(def.name)}</span><span class="w">${wordHTML(w)}</span></button>`;
+  }).join('');
+  bar.querySelectorAll('.scroll-pill').forEach(b => b.onclick = () => {
+    if (!S || !S.running || S.ultMode) return;
+    useScroll(+b.dataset.si);
+    focusKB(true);
+  });
+}
+function useScroll(idx) {
+  if (!S || !S.running || !R || !Array.isArray(R.scrolls)) return;
+  const sw = S.scrollWords && S.scrollWords[idx];
+  if (!sw) return;
+  const sid = sw.scrollId;
+  const rIdx = R.scrolls.indexOf(sid);
+  if (rIdx >= 0) R.scrolls.splice(rIdx, 1);
+  if (sid === 'ice') {
+    S.enemyFreezeUntil = Math.max(S.enemyFreezeUntil || 0, gclock + 4.0);
+    fx('gold', '❄️ แช่แข็ง 4 วิ!', E, 0, -45);
+    SFX.parryGold();
+  } else if (sid === 'clean') {
+    S.slots.forEach((o, j) => { if (o && o.trap) { newSlotWord(j, true); anim($('#s' + j), 'pop', 260); } });
+    S.stamina = Math.min(100, S.stamina + 25); S.tired = false;
+    fx('gold', '🧹 ล้างกับดัก +25 SP!', P, 0, -45);
+    SFX.uiOk();
+  } else if (sid === 'surge') {
+    addUlt(40);
+    fx('gold', '⚡ +40% ULT!', P, 0, -45);
+    SFX.ultReady();
+  }
+  initFightScrolls();
+  renderWords();
+}
+
+const PACK_KEY = 'typegame.pack.v1';
+const CUSTOM_PACK = { raw: '', pool: null };
+function setCustomPack(raw, save = true) {
+  const txt = String(raw || '').trim();
+  const pool = typeof buildCustomPool === 'function' ? buildCustomPool(txt) : null;
+  CUSTOM_PACK.raw = pool ? txt : '';
+  CUSTOM_PACK.pool = pool;
+  if (save) {
+    try { if (pool) localStorage.setItem(PACK_KEY, txt); else localStorage.removeItem(PACK_KEY); } catch (e) {}
+  }
+  syncPackUI();
+}
+function syncPackUI() {
+  const btn = $('#packBtn'), st = $('#packStatus'), inp = $('#packInput');
+  if (btn) btn.textContent = CUSTOM_PACK.pool ? `📝 ชุดคำเอง (${CUSTOM_PACK.pool.count})` : '📝 ชุดคำเอง';
+  if (st) st.textContent = CUSTOM_PACK.pool
+    ? `✓ กำลังใช้ชุดคำเอง ${CUSTOM_PACK.pool.count} คำ (สั้น ${CUSTOM_PACK.pool.s.length} · กลาง ${CUSTOM_PACK.pool.m.length} · ยาว ${CUSTOM_PACK.pool.l.length})`
+    : 'ยังไม่ได้ตั้งค่า — ใช้คลังคำปกติของเกม';
+  if (inp && document.activeElement !== inp) inp.value = CUSTOM_PACK.raw;
+}
+try {
+  const hm = location.hash.match(/^#pack=(.+)$/);
+  if (hm) {
+    setCustomPack(decodeURIComponent(hm[1]), true);
+    history.replaceState(null, '', location.href.split('#')[0]);
+  } else {
+    const sp = localStorage.getItem(PACK_KEY);
+    if (sp) setCustomPack(sp, false);
+  }
+} catch (e) {}
+
+function isModalOpen() {
+  const sm = $('#settingsModal'), pm = $('#packModal'), pnm = $('#patchModal');
+  return (sm && !sm.hidden) || (pm && !pm.hidden) || (pnm && !pnm.hidden);
+}
+function closeModals() {
+  if ($('#settingsModal')) $('#settingsModal').hidden = true;
+  if ($('#packModal')) $('#packModal').hidden = true;
+  if ($('#patchModal')) $('#patchModal').hidden = true;
+  focusKB();
+}
+function syncSettingsUI() {
+  const bv = $('#setBgmVol'), sv = $('#setSfxVol');
+  if (bv) bv.value = cfg.bgmVol;
+  if (sv) sv.value = cfg.sfxVol;
+  if ($('#setBgmVal')) $('#setBgmVal').textContent = cfg.bgmVol + '%';
+  if ($('#setSfxVal')) $('#setSfxVal').textContent = cfg.sfxVol + '%';
+  const mapVal = {
+    tickMode: cfg.tickMode, fxLevel: cfg.fxLevel, shake: cfg.shake,
+    fontLg: cfg.fontLg ? 'large' : 'normal', haptics: cfg.haptics ? 'on' : 'off',
+    decoys: cfg.decoys ? 'on' : 'off', parryAssist: cfg.parryAssist ? 'on' : 'off'
+  };
+  document.querySelectorAll('#settingsModal .set-seg').forEach(g => {
+    const val = mapVal[g.dataset.set];
+    g.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === val));
+  });
+  const mg = $('#mutGrid');
+  if (mg) {
+    mg.innerHTML = ENDLESS_MODS.map(m => {
+      const on = cfg.mutators.includes(m.id);
+      return `<button type="button" class="mut-chip${on ? ' on' : ''}" data-mid="${m.id}" title="${esc(m.desc)}">${m.icon} ${esc(m.name)}</button>`;
+    }).join('');
+    mg.querySelectorAll('.mut-chip').forEach(b => b.onclick = () => {
+      const id = b.dataset.mid, idx = cfg.mutators.indexOf(id);
+      if (idx >= 0) cfg.mutators.splice(idx, 1); else cfg.mutators.push(id);
+      saveCfg(); syncSettingsUI();
+    });
+  }
+  if ($('#mutBonus')) $('#mutBonus').textContent = `+${cfg.mutators.length * 15}% 💎`;
+  const sb = $('#settingsBtn');
+  if (sb) sb.textContent = cfg.mutators.length ? `⚙️ ตั้งค่า (${cfg.mutators.length}🔥)` : '⚙️ ตั้งค่า';
+}
+function openSettings() {
+  if ($('#packModal')) $('#packModal').hidden = true;
+  if ($('#patchModal')) $('#patchModal').hidden = true;
+  syncSettingsUI();
+  if ($('#settingsModal')) $('#settingsModal').hidden = false;
+  blurKB();
+}
+function openPackModal() {
+  if ($('#settingsModal')) $('#settingsModal').hidden = true;
+  if ($('#patchModal')) $('#patchModal').hidden = true;
+  syncPackUI();
+  if ($('#packModal')) $('#packModal').hidden = false;
+  blurKB();
+  if ($('#packInput')) $('#packInput').focus();
+}
+const SEEN_VER_KEY = 'typegame.seenVer';
+const PN_TAG_LBL = {
+  th: { feat: 'ใหม่', balance: 'สมดุล', polish: 'ปรับแต่ง', fix: 'แก้ไข' },
+  en: { feat: 'NEW', balance: 'BALANCE', polish: 'POLISH', fix: 'FIX' }
+};
+function syncPatchUI() {
+  if (typeof GAME_VERSION === 'undefined' || typeof PATCH_NOTES === 'undefined') return;
+  const L = cfg.mode === 'en' ? 'en' : 'th';
+  const btn = $('#patchBtn');
+  if (btn) {
+    let seen = '';
+    try { seen = localStorage.getItem(SEEN_VER_KEY) || ''; } catch (e) {}
+    btn.innerHTML = `📋 ${esc(GAME_VERSION)}<span class="new-dot"></span>`;
+    btn.classList.toggle('has-new', seen !== GAME_VERSION);
+  }
+  const pt = $('#patchTitle');
+  if (pt) pt.textContent = L === 'en' ? `📋 Patch Notes (${GAME_VERSION})` : `📋 บันทึกการอัปเดต (${GAME_VERSION})`;
+  const list = $('#patchList');
+  if (list) {
+    const tags = PN_TAG_LBL[L];
+    list.innerHTML = PATCH_NOTES.map(p => {
+      const title = (p.title && (p.title[L] || p.title.th || p.title.en)) || '';
+      const items = (p.items || []).map(it => {
+        const t = it.type || 'feat';
+        const txt = it[L] || it.th || it.en || '';
+        return `<li><span class="pn-tag pn-tag-${esc(t)}">${esc(tags[t] || t)}</span><span>${esc(txt)}</span></li>`;
+      }).join('');
+      return `<div class="pn-entry"><div class="pn-head"><span class="pn-ver">${esc(p.ver)}</span><span class="pn-date">${esc(p.date)}</span></div>` +
+        `<div class="pn-title">${esc(title)}</div><ul class="pn-items">${items}</ul></div>`;
+    }).join('');
+  }
+}
+function openPatchModal() {
+  if ($('#settingsModal')) $('#settingsModal').hidden = true;
+  if ($('#packModal')) $('#packModal').hidden = true;
+  if (typeof GAME_VERSION !== 'undefined') {
+    try { localStorage.setItem(SEEN_VER_KEY, GAME_VERSION); } catch (e) {}
+  }
+  syncPatchUI();
+  if ($('#patchModal')) $('#patchModal').hidden = false;
+  blurKB();
+}
+if ($('#patchBtn')) $('#patchBtn').onclick = openPatchModal;
+if ($('#patchClose')) $('#patchClose').onclick = closeModals;
+if ($('#patchModal')) $('#patchModal').onclick = e => { if (e.target.id === 'patchModal') closeModals(); };
+if ($('#settingsBtn')) $('#settingsBtn').onclick = openSettings;
+if ($('#pauseSettingsBtn')) $('#pauseSettingsBtn').onclick = openSettings;
+if ($('#settingsClose')) $('#settingsClose').onclick = closeModals;
+if ($('#settingsModal')) $('#settingsModal').onclick = e => { if (e.target.id === 'settingsModal') closeModals(); };
+if ($('#setBgmVol')) $('#setBgmVol').oninput = e => { cfg.bgmVol = +e.target.value; saveCfg(); applySettings(); syncSettingsUI(); };
+if ($('#setSfxVol')) $('#setSfxVol').oninput = e => { cfg.sfxVol = +e.target.value; saveCfg(); applySettings(); syncSettingsUI(); };
+document.querySelectorAll('#settingsModal .set-seg').forEach(g => g.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = g.dataset.set, v = b.dataset.v;
+  if (k === 'fontLg') cfg.fontLg = v === 'large';
+  else if (k === 'haptics') cfg.haptics = v === 'on';
+  else if (k === 'decoys') cfg.decoys = v === 'on';
+  else if (k === 'parryAssist') cfg.parryAssist = v === 'on';
+  else cfg[k] = v;
+  saveCfg(); applySettings(); syncSettingsUI();
+}));
+if ($('#packBtn')) $('#packBtn').onclick = openPackModal;
+if ($('#packClose')) $('#packClose').onclick = closeModals;
+if ($('#packModal')) $('#packModal').onclick = e => { if (e.target.id === 'packModal') closeModals(); };
+if ($('#packApply')) $('#packApply').onclick = () => {
+  setCustomPack($('#packInput') ? $('#packInput').value : '', true);
+  toast(CUSTOM_PACK.pool ? `📝 ใช้ชุดคำเอง ${CUSTOM_PACK.pool.count} คำแล้ว!` : 'ล้างชุดคำเอง — ใช้คลังปกติ');
+  closeModals();
+};
+if ($('#packClear')) $('#packClear').onclick = () => {
+  if ($('#packInput')) $('#packInput').value = '';
+  setCustomPack('', true);
+  toast('ล้างชุดคำเอง — ใช้คลังปกติ');
+};
+
+syncCfgUI(); applySettings(); syncSettingsUI(); syncPackUI(); syncPatchUI(); renderMetaBar(); focusKB();
 
 R = newRun(); FOE = ENEMIES[0];
 FIG.E.id = FOE.sprite;

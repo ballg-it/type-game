@@ -401,6 +401,10 @@ body.cine #game{background:#000}
 #ultCine.solar .uc-title{background:linear-gradient(90deg,#1a0a02ee,#7c2d12dd 72%,transparent);border-left-color:#fbbf24;box-shadow:0 0 32px #f59e0b99}
 #ultCine.solar .uc-tag{color:#fde047;text-shadow:0 0 14px #f59e0b}
 #ultCine.solar .uc-name{color:#fef9c3;text-shadow:0 3px 0 #7c2d12,0 0 24px #f59e0b,0 0 10px #fde047}
+#ultCine.solar .uc-ring{border-color:#fde047;box-shadow:0 0 36px 10px #f59e0b,inset 0 0 28px 6px #ea580c}
+#ultCine.solar .uc-flash{background:radial-gradient(circle,#fff,#fef08a 52%,#f59e0b)}
+#ultCine.solar .uc-beam{background:linear-gradient(90deg,transparent,#fbbf24 20%,#fff 50%,#f97316 80%,transparent);box-shadow:0 0 34px 10px #f59e0b,0 0 60px 18px #ea580c}
+#ultCine.solar .uc-vbeam{background:linear-gradient(90deg,transparent,#ea580c 14%,#fbbf24 32%,#fff 50%,#fbbf24 68%,#ea580c 86%,transparent);box-shadow:0 0 48px 18px #f59e0b,0 0 90px 28px #ea580c}
 .uc-stage.cut .uc-img{transition:none}
 .uc-frames.cam-zoom{animation:ucZoom .26s ease-out forwards}
 .uc-frames.cam-zoom2{animation:ucZoom2 .2s ease-out forwards}
@@ -1648,9 +1652,15 @@ body.hud5 #resultScr .row2 .go{margin-top:0;font-size:16px;padding:9px 10px}
 @keyframes lowHpPulse{0%,100%{opacity:.55}50%{opacity:1}}
 
 .slot.err{animation:errShake .22s;box-shadow:inset 0 0 0 2px #ff2d55,0 0 18px #ff2d5577!important}
-.slot.err .w .next,#defBox.err .w .next{color:#ff5d7a;box-shadow:inset 0 -3px 0 #ff2d55}
+.slot.err .w .next,#defBox.err .w .next,#ultBox.err .w .next{color:#ff5d7a;box-shadow:inset 0 -3px 0 #ff2d55}
 #defBox.err{animation:defErrShake .22s;filter:drop-shadow(0 0 14px #ff2d55)}
 @keyframes defErrShake{25%{transform:translateX(calc(-50% - 7px))}75%{transform:translateX(calc(-50% + 7px))}}
+#ultBox.err{animation:ultErrShake .22s;border-color:#ff2d55;box-shadow:0 0 36px #ff2d55aa}
+body.hud5 #ultBox.err{filter:drop-shadow(0 0 22px #ff2d55);box-shadow:inset 0 0 0 2px #ff2d55}
+@keyframes ultErrShake{25%{transform:translate(calc(-50% - 7px),-55%)}75%{transform:translate(calc(-50% + 7px),-55%)}}
+#resultScr .row2.err{animation:errShake .22s}
+#resultScr .row2.err .go{border-color:#ff2d55;box-shadow:0 0 18px #ff2d5588,4px 4px 0 #0008}
+#metaAct .err{animation:errShake .22s;border-color:#ff2d55!important;box-shadow:0 0 0 2px #ff2d5566,0 0 22px #ff2d5588,4px 4px 0 #0008!important}
 
 .w .done:last-of-type{animation:glyphPop .14s ease-out}
 @keyframes glyphPop{0%{color:#fff;text-shadow:0 0 14px #5dff8f,0 0 6px #fff}100%{color:#5dff8f}}
@@ -1749,6 +1759,212 @@ body.is-touch .ts-k{display:none}
   .res-pose{height:54px;max-width:80px;padding:3px 5px}
   .pv-ult .bar{height:7px}
   .pv-inc{right:8px;font-size:12px;padding:3px 10px}
+}
+
+/* ==================== Phase 7: Combo Tiers & Reduced-Motion / Flash-Safe ==================== */
+body.hud5 #combo.f1,body.hud5 #game:has(#arena.fever1) #combo{
+  color:#fde047;text-shadow:0 0 14px #f59e0b,0 0 26px #fbbf2488,0 2px 0 #000}
+body.hud5 #combo.f1 small,body.hud5 #game:has(#arena.fever1) #combo small{color:#fef3c7}
+body.hud5 #combo.f2,body.hud5 #game:has(#arena.fever2) #combo{
+  background:linear-gradient(90deg,#fde047,#ff6be6,#38e8ff,#fde047);background-size:200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;
+  filter:drop-shadow(0 0 12px #ff3fd8cc) drop-shadow(0 2px 0 #000)}
+body.hud5 #combo.f2:not(.pop),body.hud5 #game:has(#arena.fever2) #combo:not(.pop){
+  animation:comboFever 1.4s linear infinite}
+body.hud5 #combo.f2 small,body.hud5 #game:has(#arena.fever2) #combo small{
+  color:#fef08a;-webkit-background-clip:border-box;background-clip:border-box;
+  text-shadow:0 0 10px #ff3fd8,0 1px 0 #000}
+@keyframes comboFever{
+  0%{background-position:0% 50%;transform:scale(1)}
+  50%{background-position:100% 50%;transform:scale(1.06)}
+  100%{background-position:200% 50%;transform:scale(1)}
+}
+
+@media (prefers-reduced-motion: reduce){
+  #arena.shake,#arena.shake1,#arena.shake2,#arena.shake3,.uc-stage.shk1,.uc-stage.shk2{animation:none!important}
+  #flash.white{animation:flashWhiteSoft .2s ease-out!important}
+  #flash.red,#flash.purple{animation-duration:.22s!important;opacity:.35}
+  .uc-flash.f1,.uc-flash.f2{animation:ucFlashSoft .2s ease-out!important}
+  .ult.ready,body.hud5 .ult.ready,.ult.ready #ultBar,.slot.trap,body.hud5 .slot.trap,
+  body.hud5 #ultBox.low .tbar i,.uc-stage.focus .uc-focus,.uc-stage.focus2 .uc-focus,
+  #arena.fever2::after,#arena.low-hp::after,body.hud5 #mechBar.rage,.pv-inc,#pvClash.show,
+  body.hud5 #combo.f2,body.hud5 #game:has(#arena.fever2) #combo,
+  .shelf .obj .pxi,.mapsvg .nd.cur .halo,.mapsvg .ed.go{animation:none!important}
+  @keyframes flashWhiteSoft{from{opacity:.22;background:#fff}to{opacity:0;background:#fff}}
+  @keyframes ucFlashSoft{from{opacity:.26}to{opacity:0}}
+}
+
+/* ==================== Phase 8: Deeper Upgrades UI (Settings · Custom Pack · Scrolls · PvP Clash · Draft) ==================== */
+
+/* ---- Reduced FX Body Toggle (mirrors prefers-reduced-motion) ---- */
+body.fx-reduced #arena.shake,body.fx-reduced #arena.shake1,body.fx-reduced #arena.shake2,body.fx-reduced #arena.shake3,
+body.fx-reduced .uc-stage.shk1,body.fx-reduced .uc-stage.shk2{animation:none!important}
+body.fx-reduced #flash.white{animation:flashWhiteSoft2 .2s ease-out!important}
+body.fx-reduced #flash.red,body.fx-reduced #flash.purple{animation-duration:.22s!important;opacity:.35}
+body.fx-reduced .uc-flash.f1,body.fx-reduced .uc-flash.f2{animation:ucFlashSoft2 .2s ease-out!important}
+body.fx-reduced .ult.ready,body.fx-reduced.hud5 .ult.ready,body.fx-reduced .ult.ready #ultBar,
+body.fx-reduced .slot.trap,body.fx-reduced.hud5 .slot.trap,body.fx-reduced.hud5 #ultBox.low .tbar i,
+body.fx-reduced .uc-stage.focus .uc-focus,body.fx-reduced .uc-stage.focus2 .uc-focus,
+body.fx-reduced #arena.fever2::after,body.fx-reduced #arena.low-hp::after,body.fx-reduced.hud5 #mechBar.rage,
+body.fx-reduced .pv-inc,body.fx-reduced #pvClash.show,body.fx-reduced.hud5 #combo.f2,
+body.fx-reduced.hud5 #game:has(#arena.fever2) #combo{animation:none!important}
+@keyframes flashWhiteSoft2{from{opacity:.22;background:#fff}to{opacity:0;background:#fff}}
+@keyframes ucFlashSoft2{from{opacity:.26}to{opacity:0}}
+
+/* ---- Large Typing Font Toggle (body.font-lg) ---- */
+body.font-lg .word,body.font-lg .slot .w,body.font-lg.hud5 .slot .w{font-size:38px;line-height:52px;min-height:52px;overflow-wrap:anywhere}
+body.font-lg #ultWord,body.font-lg #ultBox .w,body.font-lg.hud5 #ultBox .w{font-size:44px;line-height:1.35}
+body.font-lg #defWord,body.font-lg #defBox .w,body.font-lg.hud5 #defBox .w{font-size:46px;line-height:1.2}
+body.font-lg #buf b,body.font-lg.hud5 #buf b{font-size:26px;line-height:1.2}
+@media (max-width:700px){
+  body.font-lg .word,body.font-lg .slot .w,body.font-lg.hud5 .slot .w{font-size:clamp(20px,6vw,26px);line-height:34px;min-height:34px}
+  body.font-lg #ultWord,body.font-lg #ultBox .w,body.font-lg.hud5 #ultBox .w{font-size:28px}
+  body.font-lg #defWord,body.font-lg #defBox .w,body.font-lg.hud5 #defBox .w{font-size:30px}
+  body.font-lg #buf b,body.font-lg.hud5 #buf b{font-size:22px}
+}
+
+/* ---- Settings & Custom Word Pack Modals (#settingsModal, #packModal) ---- */
+.modal-overlay{position:fixed;inset:0;z-index:65;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;
+  background:radial-gradient(ellipse at 50% 35%,#140933d8 0%,#060314f2 100%);backdrop-filter:blur(6px)}
+.modal-overlay[hidden]{display:none}
+.modal-card{position:relative;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px 22px 20px;color:var(--text);
+  background:linear-gradient(180deg,#170f38f8 0%,#0c0720fa 100%);border:2px solid var(--cy,#38e8ff);
+  box-shadow:0 0 0 3px #070414,0 0 38px #38e8ff44,8px 8px 0 3px #000a}
+.modal-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;pointer-events:none;
+  background:linear-gradient(90deg,var(--cy,#38e8ff),#a855f7 50%,var(--mg,#ff3fd8))}
+.modal-card h2,.modal-card h3{margin:0 0 10px;font-family:var(--pxf,Kanit,sans-serif);color:#fff;letter-spacing:.6px;
+  text-shadow:0 0 12px #38e8ff66,0 2px 0 #090418}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #ffffff14;font-size:14px}
+.set-row:last-of-type{border-bottom:0}
+.set-row label,.set-row>span{color:#e2daf7;font-weight:500}
+.set-slider{flex:0 1 180px;height:6px;accent-color:var(--cy,#38e8ff);background:#0a0620;border:1px solid #4c3a92;cursor:pointer}
+.set-seg{display:inline-flex;gap:3px;padding:2px;background:#080418;border:1px solid #4c3a92;flex-wrap:wrap}
+.set-seg button{padding:4px 10px;border:1px solid transparent;background:transparent;color:#bfb5e6;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:background .12s,color .12s,border-color .12s}
+.set-seg button:hover{color:#fff;border-color:#38e8ff66}
+.set-seg button.on,.set-seg button.sel,.set-seg button[aria-pressed="true"]{background:linear-gradient(90deg,#1d3566,#5b21b6);
+  border-color:var(--cy,#38e8ff);color:#fff;box-shadow:0 0 10px #38e8ff44}
+.mut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin:8px 0 6px}
+.mut-chip{display:flex;align-items:center;gap:6px;padding:6px 9px;background:#140c32;border:1.5px solid #4c3a92;color:#d8d0f5;
+  font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;box-shadow:2px 2px 0 #0008;
+  transition:border-color .12s,background .12s,box-shadow .12s,transform .1s}
+.mut-chip:hover{border-color:#c084fc;transform:translateY(-1px)}
+.mut-chip.on{border-color:#fbbf24;background:linear-gradient(180deg,#3b2008,#221105);color:#fef08a;
+  box-shadow:0 0 14px #fbbf2455,inset 0 0 0 1px #fde04744,2px 2px 0 #0008}
+#packInput{width:100%;min-height:140px;padding:10px 12px;margin:6px 0;background:#09051a;border:2px solid #4c3a92;color:#efe9ff;
+  font-family:Kanit,monospace;font-size:14px;line-height:1.5;resize:vertical;outline:none}
+#packInput:focus{border-color:var(--cy,#38e8ff);box-shadow:0 0 14px #38e8ff44}
+.pack-status{font-size:12.5px;color:#a5f3fc;margin:4px 0 10px;min-height:18px}
+
+/* ---- Mid-Fight Consumable Scrolls Bar (#scrollBar, .scroll-pill) ---- */
+#scrollBar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;z-index:15}
+#arena #scrollBar{position:absolute;left:14px;bottom:14px;justify-content:flex-start;max-width:calc(100% - 28px)}
+#scrollBar[hidden],#scrollBar:empty{display:none}
+.scroll-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;
+  background:linear-gradient(180deg,#1d124ae6,#0c0722f5);border:1.5px solid #38e8ffaa;color:#e0f7ff;
+  font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:0 0 12px #38e8ff33,2px 2px 0 #0009;
+  clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);transition:transform .12s,border-color .12s,box-shadow .12s}
+.scroll-pill:hover{transform:translateY(-2px);border-color:var(--cy,#38e8ff);box-shadow:0 0 16px #38e8ff66,2px 3px 0 #0009}
+.scroll-pill.ready{border-color:#fde047;color:#fef9c3;background:linear-gradient(180deg,#3b220aee,#1d0f05f5);
+  box-shadow:0 0 18px #fbbf2477,2px 2px 0 #0009}
+.scroll-pill .w{background:#070314dd;border:1px solid #38e8ff66;padding:0 6px;font-weight:700;color:#fff}
+.scroll-pill.ready .w{border-color:#fbbf24;color:#fef08a}
+
+/* ---- PvP Clash Word Race Banner (#pvClash) ---- */
+#pvClash{position:absolute;left:50%;top:calc(var(--hudH,120px) + 18px);transform:translateX(-50%) scale(.92);z-index:16;
+  opacity:0;pointer-events:none;min-width:240px;max-width:92%;padding:10px 24px;text-align:center;
+  background:linear-gradient(90deg,#2a1404f2,#522106fa 50%,#2a1404f2);border:2px solid #fde047;
+  box-shadow:0 0 32px #f59e0baa,0 6px 22px #000a;
+  clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);transition:opacity .16s,transform .16s}
+#pvClash[hidden]{display:none}
+#pvClash.show{opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1);animation:pvClashPulse .85s ease-in-out infinite}
+#pvClash .lbl{font-family:var(--pxf,Kanit,sans-serif);font-size:13px;font-weight:700;letter-spacing:1.4px;color:#fde047;text-shadow:0 0 10px #f59e0b}
+#pvClash .w{font-size:34px;font-weight:800;color:#fff;line-height:1.2;margin-top:2px;text-shadow:0 0 14px #fbbf24,0 2px 0 #000}
+@keyframes pvClashPulse{0%,100%{box-shadow:0 0 26px #f59e0b99,0 6px 22px #000a}50%{box-shadow:0 0 42px #fde047dd,0 6px 22px #000a}}
+
+/* ---- Endless Modifier Draft Overlay (#draftBox, .draft-card) ---- */
+#draftBox{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;
+  background:radial-gradient(ellipse at 50% 40%,#140933dc 0%,#060314f2 100%);backdrop-filter:blur(5px)}
+#draftBox[hidden]{display:none}
+#draftBox .draft-wrap,#draftBox .draft-cards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;width:min(720px,100%)}
+.draft-card{flex:1 1 240px;max-width:340px;padding:16px 18px;text-align:center;color:var(--text);cursor:pointer;
+  background:linear-gradient(180deg,#241654 0%,#130b2e 100%);border:2px solid #c084fc;
+  box-shadow:inset 0 2px 0 #5b45b0,0 0 24px #a855f744,5px 5px 0 #000a;
+  transition:transform .14s,border-color .14s,box-shadow .14s}
+.draft-card:hover,.draft-card.lock{transform:translateY(-3px);border-color:#fbbf24;
+  background:linear-gradient(180deg,#332068 0%,#1b103f 100%);box-shadow:0 0 28px #fbbf2466,5px 7px 0 #000a}
+.draft-card .nm{font-size:19px;font-weight:700;color:#fff;margin:4px 0}
+.draft-card .ds{font-size:13px;color:#d8d0f5;line-height:1.4;margin:4px 0 10px}
+.draft-card .w{display:inline-block;padding:3px 14px;background:#080416e8;border:1.5px solid #38e8ff88;font-size:22px;font-weight:700;color:#fef08a}
+
+@media (max-width:700px){
+  .modal-card{padding:14px 14px 16px}
+  .set-row{flex-wrap:wrap;gap:6px;font-size:13px}
+  .set-slider{flex:1 1 130px}
+  .mut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .mut-chip{padding:5px 7px;font-size:11.5px}
+  #arena #scrollBar{left:8px;bottom:8px;gap:5px}
+  .scroll-pill{padding:3px 8px;font-size:11.5px}
+  #pvClash{padding:7px 14px}
+  #pvClash .w{font-size:24px}
+  .draft-card{padding:12px 12px}
+}
+
+/* ==================== Phase 9: Patch Notes System (#patchBtn, #patchModal) ==================== */
+#patchBtn{position:relative;display:inline-flex;align-items:center;gap:6px;padding:4px 11px;
+  font-family:var(--pxf,Kanit,sans-serif);font-size:12.5px;font-weight:700;letter-spacing:.6px;
+  color:#c9f6ff;background:#0c0722e6;border:1.5px solid #38e8ff88;cursor:pointer;
+  box-shadow:0 0 12px #38e8ff33,2px 2px 0 #0008;
+  clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);
+  transition:border-color .12s,background .12s,box-shadow .12s,transform .1s}
+#patchBtn:hover{border-color:var(--cy,#38e8ff);background:#1b1146f2;color:#fff;
+  box-shadow:0 0 18px #38e8ff66,2px 3px 0 #0008;transform:translateY(-1px)}
+#patchBtn .new-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;
+  background:#fde047;box-shadow:0 0 8px #fbbf24,0 0 14px #ff3fd8}
+#patchBtn.has-new{border-color:#fbbf24cc;color:#fef9c3;box-shadow:0 0 16px #fbbf2444,2px 2px 0 #0008}
+#patchBtn.has-new .new-dot{display:inline-block;animation:pnDotPulse 1.3s ease-in-out infinite}
+@keyframes pnDotPulse{0%,100%{transform:scale(1);opacity:1;box-shadow:0 0 8px #fbbf24,0 0 14px #ff3fd8}50%{transform:scale(1.3);opacity:.78;box-shadow:0 0 14px #fde047,0 0 22px #ff3fd8}}
+
+#patchModal .modal-card{max-width:640px;display:flex;flex-direction:column;max-height:88vh}
+#patchList{flex:1 1 auto;overflow-y:auto;padding-right:6px;margin:6px 0 12px;display:flex;flex-direction:column;gap:12px;
+  scrollbar-width:thin;scrollbar-color:#6b5cff #0b061d}
+#patchList::-webkit-scrollbar{width:6px}
+#patchList::-webkit-scrollbar-track{background:#0b061d}
+#patchList::-webkit-scrollbar-thumb{background:#5b45b0;border-radius:3px}
+#patchList::-webkit-scrollbar-thumb:hover{background:var(--cy,#38e8ff)}
+
+.pn-entry{padding:12px 14px 12px 16px;background:linear-gradient(180deg,#1b1242ee,#110a2cf2);
+  border:1px solid #4c3a92;border-left:3px solid #7c5cd6;box-shadow:3px 3px 0 #0008}
+.pn-entry:first-child{border-color:#38e8ff66;border-left:3px solid var(--cy,#38e8ff);
+  background:linear-gradient(180deg,#211752f5,#130b32f8);box-shadow:0 0 20px #38e8ff26,3px 3px 0 #0008}
+.pn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:5px}
+.pn-ver{display:inline-block;padding:1px 9px;font-family:var(--pxf,Kanit,sans-serif);font-size:13px;font-weight:700;letter-spacing:.8px;
+  color:#fff;background:linear-gradient(90deg,#1d3566,#5b21b6);border:1px solid var(--cy,#38e8ff);
+  box-shadow:0 0 10px #38e8ff44;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.pn-entry:first-child .pn-ver{background:linear-gradient(90deg,#7c3aed,#d946ef);border-color:#f0abfc;box-shadow:0 0 12px #d946ef66}
+.pn-date{font-size:12px;color:var(--muted,#a99cd0);font-variant-numeric:tabular-nums}
+.pn-title{font-size:16px;font-weight:700;color:#fff;margin:2px 0 8px;line-height:1.3;text-shadow:0 1px 0 #000}
+.pn-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pn-items li{display:flex;align-items:flex-start;gap:8px;font-size:13.5px;line-height:1.45;color:#e5defa}
+
+.pn-tag{flex:none;display:inline-block;min-width:56px;text-align:center;padding:1px 7px;margin-top:1px;
+  font-family:var(--pxf,Kanit,sans-serif);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+  border:1px solid transparent;line-height:1.45}
+.pn-tag-feat{color:#a5f3fc;background:#083344dd;border-color:#22d3ee99;box-shadow:0 0 8px #22d3ee33}
+.pn-tag-balance{color:#fef08a;background:#422006dd;border-color:#fbbf24aa;box-shadow:0 0 8px #fbbf2433}
+.pn-tag-polish{color:#f5d0fe;background:#3b0764dd;border-color:#e879f9aa;box-shadow:0 0 8px #e879f933}
+.pn-tag-fix{color:#bbf7d0;background:#052e16dd;border-color:#4ade8099;box-shadow:0 0 8px #4ade8033}
+
+body.fx-reduced #patchBtn.has-new .new-dot{animation:none!important}
+@media (prefers-reduced-motion: reduce){
+  #patchBtn.has-new .new-dot{animation:none!important}
+}
+@media (max-width:700px){
+  #patchBtn{padding:3px 9px;font-size:11.5px}
+  .pn-entry{padding:10px 10px 10px 12px}
+  .pn-title{font-size:14.5px}
+  .pn-items li{font-size:12.5px;gap:6px}
+  .pn-tag{min-width:48px;font-size:10px;padding:1px 5px}
 }
 
 

@@ -224,7 +224,10 @@ const BOSS_WORDS = {
   }
 };
 
-const DEF = { th: ['กัน','ปัด','หลบ','รับ'], en: ['block','dodge','parry','guard'] };
+const DEF = {
+  th: ['กัน','ปัด','หลบ','รับ','ต้าน','ป้อง','บล็อก','ถอย','เบี่ยง','หยุด','สวน','เกราะ','โล่','ปัดป้อง'],
+  en: ['block','dodge','parry','guard','evade','fend','ward','brace','duck','shift','deflect','shield','counter','halt']
+};
 const OVERLORD_DECREES = {
   th: [
     'เสียงแห่งนครนีออนจะไม่มีวันดับสูญไปกับความเงียบงัน',
@@ -289,3 +292,24 @@ const WORD_HIST = {
   },
   reset() { this.cur = new Set(); this.past = []; }
 };
+
+/* ---------- ชุดคำกำหนดเอง (Custom Word Pack) ---------- */
+function buildCustomPool(rawText) {
+  const tokens = String(rawText || '').split(/[\r\n,;\s]+/).map(s => s.trim()).filter(Boolean);
+  const all = [...new Set(tokens)];
+  if (!all.length) return null;
+  const s = [], m = [], l = [];
+  for (const w of all) {
+    const n = [...w].length;
+    if (n <= 4) s.push(w);
+    else if (n <= 8) m.push(w);
+    else l.push(w);
+  }
+  const byLen = [...all].sort((a, b) => [...a].length - [...b].length);
+  return {
+    s: s.length ? s : byLen.slice(0, Math.max(1, Math.ceil(byLen.length / 2))),
+    m: m.length ? m : all,
+    l: l.length ? l : byLen.slice(Math.floor(byLen.length / 2)),
+    count: all.length
+  };
+}
