@@ -984,8 +984,8 @@ const HEROES = {
     id: 'phimphon', name: 'โซล่า', speaker: '☀️ โซล่า', accent: '#fbbf24',
     titleArt: 'art/title-phimphon.png?v=20261205', portrait: 'art/portraits/phimphon.png',
     perk: '☀️ โซล่า · คำแรง (🔥) +25% · เกจอัลติไว +20%',
-    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4?v=20261205', ultTag: '✦ SOLAR OVERLOAD ✦', ultClass: 'solar',
-    ultTitleAt: 1.9, ultImpactAt: 9.15,
+    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4?v=20261205b', ultTag: '✦ SOLAR OVERLOAD ✦', ultClass: 'solar',
+    ultTitleAt: 1.4, ultImpactAt: 8.15,
     ultNames: ['สุริยันถล่มเมือง', 'ดวงอาทิตย์เทียมโอเวอร์โหลด', 'มหาอัคคีสุริยะ'],
     resPose: { win: 'art/poses/phimphon-win-3.png', lose: 'art/poses/phimphon-hurt-2.png' },
     mod: { heavy: 1.25, ultGain: 1.2 }
