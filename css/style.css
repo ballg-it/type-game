@@ -1522,6 +1522,10 @@ body.hud5 #mute{right:16px}
 body.hud5 #bgmBtn{right:48px}
 body.hud5 #tourBtn{right:80px}
 body.hud5 #pauseBtn{right:112px}
+body.hud5 #game:has(#startScr:not([hidden])) #mute,
+body.hud5 #game:has(#startScr:not([hidden])) #bgmBtn{position:fixed;top:12px}
+body.hud5 #game:has(#startScr:not([hidden])) #mute{right:16px}
+body.hud5 #game:has(#startScr:not([hidden])) #bgmBtn{right:50px}
 body.hud5 #hud{padding:34px 16px 18px;gap:14px}
 body.hud5 #arena{--hudH:120px}
 
