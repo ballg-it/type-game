@@ -29,7 +29,22 @@ function noise(dur, vol, freq) {
   s.connect(f).connect(g).connect(c.destination); s.start(t);
 }
 const SFX = {
-  tick() { tone(1100 + Math.random() * 300, 0.035, 'square', 0.03); },
+  tick(step = 0, kind = 'atk') {
+    const s = Math.min(18, Math.max(0, step || 0));
+    const base = kind === 'def' ? 1240 : kind === 'ult' ? 1360 : 1040;
+    const f = base * Math.pow(2, (s * 0.45) / 12) + Math.random() * 90;
+    tone(f, 0.032, kind === 'ult' ? 'triangle' : 'square', 0.032);
+  },
+  whoosh() { noise(0.085, 0.14, 2400); tone(460, 0.08, 'sine', 0.06, 190); },
+  uiOk() { tone(784, 0.055, 'triangle', 0.09); setTimeout(() => tone(1175, 0.075, 'triangle', 0.08), 42); },
+  parryGold() { tone(1760, 0.065, 'triangle', 0.12, 2640); setTimeout(() => tone(2637, 0.09, 'sine', 0.08), 35); },
+  ultReady() { [659, 880, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle', 0.11), i * 55)); },
+  tired() { tone(240, 0.24, 'triangle', 0.11, 130); noise(0.16, 0.09, 650); },
+  crit() { tone(1046, 0.07, 'triangle', 0.13, 1568); setTimeout(() => tone(1568, 0.11, 'sine', 0.11), 35); },
+  resist() { tone(180, 0.11, 'triangle', 0.14, 95); },
+  comboBreak() { tone(420, 0.12, 'sawtooth', 0.09, 170); setTimeout(() => tone(220, 0.16, 'sawtooth', 0.09, 95), 65); noise(0.12, 0.15, 1800); },
+  bossRoar() { noise(0.45, 0.36, 900); tone(140, 0.48, 'sawtooth', 0.16, 52); tone(95, 0.52, 'sine', 0.32, 34); },
+  notify() { tone(880, 0.07, 'sine', 0.09); setTimeout(() => tone(1175, 0.11, 'sine', 0.09), 75); },
   err() { tone(150, 0.14, 'sawtooth', 0.1, 90); },
   hit(p) { noise(0.1 + p * 0.1, 0.35 + p * 0.25, 900 + p * 900); tone(130, 0.18, 'sine', 0.4, 45); },
   block() { tone(1500, 0.18, 'triangle', 0.14, 1200); tone(2300, 0.1, 'square', 0.04); },
@@ -351,11 +366,12 @@ const BGM = (() => {
     const mn = tr.mel[st];
     if (mn) playLead(mn[0], stT, stepDur * mn[1] * 0.96, tr.leadType);
 
-    // Arpeggio shimmer
-    if (tr.arp && tr.arp.includes(b)) {
+    // Arpeggio shimmer (boosted during Combo Fever)
+    const fever = (typeof S !== 'undefined' && S && S.running && S.combo >= 10) ? (S.combo >= 20 ? 2 : 1) : 0;
+    if ((tr.arp && tr.arp.includes(b)) || (fever >= 2 && (track === 'battle' || track === 'boss') && b % 2 === 1)) {
       const notes = (b >= 8 && ch.p2) ? ch.p2 : ch.p;
       const note = notes[(bar + b) % notes.length];
-      playArp(note, stT, stepDur * 1.9, track === 'menu' ? 0.022 : 0.026);
+      playArp(note, stT, stepDur * 1.9, (track === 'menu' ? 0.022 : 0.026) * (fever ? 1.25 : 1));
     }
 
     // Percussion
@@ -364,7 +380,7 @@ const BGM = (() => {
     if (tr.snare && tr.snare.includes(b)) playSnare(stT, track === 'boss' ? 0.06 : 0.05);
     if (tr.brush && tr.brush.includes(b)) playBrush(stT, b === 14 ? 0.008 : 0.013);
     if (tr.chime && tr.chime.includes(st)) playChime(st === 14 ? 81 : 84, stT);
-    const hatOn = (tr.hat && tr.hat.includes(b)) || (track === 'boss' && enraged);
+    const hatOn = (tr.hat && tr.hat.includes(b)) || (track === 'boss' && enraged) || (fever >= 1 && (track === 'battle' || track === 'boss') && b % 2 === 0);
     if (hatOn) playHat(stT, track === 'menu' ? 0.012 : (b % 4 === 2 ? 0.024 : 0.015));
   }
 

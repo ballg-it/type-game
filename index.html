@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <!-- ?v= บังคับเบราว์เซอร์โหลดไฟล์ใหม่หลัง deploy: แก้ CSS/JS เมื่อไหร่ให้เปลี่ยนเลขนี้ทุกที่ -->
-<link rel="stylesheet" href="css/style.css?v=20261204">
+<link rel="stylesheet" href="css/style.css?v=20261205">
 </head>
 <body class="hud5">
 <div id="game">
@@ -44,6 +44,7 @@
       <div class="name"><b id="eName">โอนิดาบแดง</b><span id="eTag">Lv.1</span><em class="num" id="ehpNum">160 / 160</em></div>
       <div class="bar pix"><b class="lag" id="ehpLag"></b><i id="ehpBar"></i></div>
       <div id="twinsHud" hidden></div>
+      <div id="pvOppUlt" class="pv-ult" hidden><span class="lbl">ULT</span><div class="bar"><i id="pvOppUltFill"></i></div></div>
     </div>
     <div class="port e pix" id="ePort"><i></i></div>
   </div>
@@ -64,6 +65,7 @@
     </div>
 
     <div id="mechBar" hidden></div>
+    <div id="pvIncoming" class="pv-inc" hidden></div>
 
     <div id="defBox" hidden>
       <div class="lbl">ศัตรูกำลังชาร์จ! พิมพ์เพื่อป้องกัน</div>
@@ -130,7 +132,7 @@
     </div>
     <div class="ts-bar">
       <div class="seg opts" data-group="hero"><span class="sl">👤</span>
-        <button class="opt sel" data-v="airin">⚡ ไอริน</button><button class="opt" data-v="phimphon">☀️ พิมพ์พร</button>
+        <button class="opt sel" data-v="airin">⚡ ไอริน</button><button class="opt" data-v="phimphon">☀️ พิมพ์พร</button><kbd class="ts-k" title="สลับตัวละครด้วยปุ่มลูกศร">←/→</kbd>
       </div>
       <div class="seg opts" data-group="mode"><span class="sl">🌐</span>
         <button class="opt sel" data-v="th">ไทย 🇹🇭</button><button class="opt" data-v="en">English 🇬🇧</button><button class="opt" data-v="bi">สองภาษา 🔀</button>
@@ -232,17 +234,39 @@
 
   <!-- result -->
   <div class="overlay" id="resultScr" hidden>
-    <div class="card">
-      <div class="title" id="resTitle">ชนะ!</div>
-      <div class="sub" id="resSub"></div>
+    <div class="card res-card">
+      <div class="res-head">
+        <div class="res-head-main">
+          <div class="title" id="resTitle">ชนะ!</div>
+          <div class="sub" id="resSub"></div>
+        </div>
+        <div class="res-showcase">
+          <img id="resHeroPose" class="res-pose" alt="" hidden>
+          <div class="res-rank" id="resRank" aria-hidden="true"></div>
+        </div>
+      </div>
       <div class="path" id="resPath"></div>
-      <div class="stats" id="resStats"></div>
-      <div class="gain" id="resGain"></div>
-      <h3>อัปเกรดที่เก็บได้</h3>
-      <div class="topmiss" id="resUps"></div>
-      <h3>แป้นที่พลาดบ่อย</h3>
-      <div id="resKb"></div>
-      <div class="topmiss" id="resTop"></div>
+      <div class="res-grid">
+        <div class="res-col res-left">
+          <div class="stats" id="resStats"></div>
+          <div class="gain" id="resGain"></div>
+        </div>
+        <div class="res-col res-right">
+          <div class="res-tabs" role="tablist">
+            <button type="button" class="res-tab sel" data-res-tab="summary" role="tab" aria-selected="true">🎒 สรุป &amp; อัปเกรด</button>
+            <button type="button" class="res-tab" data-res-tab="heatmap" role="tab" aria-selected="false">⌨ แป้นที่พลาด</button>
+          </div>
+          <div class="res-pane" data-res-pane="summary">
+            <h3>อัปเกรดที่เก็บได้</h3>
+            <div class="topmiss" id="resUps"></div>
+            <div class="topmiss" id="resTop"></div>
+          </div>
+          <div class="res-pane" data-res-pane="heatmap" hidden>
+            <h3>แป้นที่พลาดบ่อย</h3>
+            <div id="resKb"></div>
+          </div>
+        </div>
+      </div>
       <div class="row2">
         <button class="go" id="againBtn">🔄 เล่นใหม่ <kbd>Enter</kbd></button>
         <button class="go alt" id="adaptBtn">🎯 ฝึกแป้นที่พลาด</button>
@@ -301,13 +325,13 @@
   <input id="kb" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" aria-label="ช่องพิมพ์">
 </div>
 
-<script src="sprites.js?v=20261204"></script>
-<script src="words.js?v=20261204"></script>
-<script src="vendor/pixelfx.js?v=20261204"></script>
-<script src="icons.js?v=20261204"></script>
-<script src="js/audio.js?v=20261204"></script>
-<script src="js/stage.js?v=20261204"></script>
-<script src="js/pvp.js?v=20261204"></script>
-<script src="js/game.js?v=20261204"></script>
+<script src="sprites.js?v=20261205"></script>
+<script src="words.js?v=20261205"></script>
+<script src="vendor/pixelfx.js?v=20261205"></script>
+<script src="icons.js?v=20261205"></script>
+<script src="js/audio.js?v=20261205"></script>
+<script src="js/stage.js?v=20261205"></script>
+<script src="js/pvp.js?v=20261205"></script>
+<script src="js/game.js?v=20261205"></script>
 </body>
 </html>

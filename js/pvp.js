@@ -26,6 +26,7 @@ function showPvp(step = 'home') {
   updatePauseBtn();
   ['#startScr', '#resultScr', '#metaScr', '#pickScr', '#chScr', '#shopScr'].forEach(q => $(q).hidden = true);
   $('#pvpScr').hidden = false;
+  if (typeof enterScr === 'function') enterScr($('#pvpScr'));
   blurKB(); focusKB();
   pvStep(step);
 }
@@ -106,15 +107,18 @@ function pvInput() {
     if (okLast.length) { v = last; ok = okLast; setKb(v); }
   }
   if (v === '' || ok.length) {
-    if ([...v].length > [...PV.buf].length) SFX.tick();
+    if ([...v].length > [...PV.buf].length) SFX.tick([...v].length);
     PV.buf = v; setKb(v);
     const done = ok.find(o => match(v, o.w).full);
     if (done) pvDo(done); else pvRender();
     return;
   }
-  setKb(PV.buf); SFX.err(); anim($('#pvCards'), 'err', 230);
+  const prevOk = PV.opts.filter(o => !o.off && match(PV.buf, o.w).ok).map(o => o.w);
+  setKb(PV.buf);
+  if (typeof checkLayoutMismatch === 'function' && checkLayoutMismatch(v, PV.buf, prevOk)) return;
+  SFX.err(); anim(PV.step === 'join' ? $('#pvChips') : $('#pvCards'), 'err', 230);
 }
-function pvDo(o) { if (phase !== 'pvp' || o.off) return; PV.buf = ''; setKb(''); SFX.block(); o.fn(); focusKB(); }
+function pvDo(o) { if (phase !== 'pvp' || o.off) return; PV.buf = ''; setKb(''); SFX.uiOk(); o.fn(); focusKB(); }
 // Backspace (ช่องว่าง) = ลบคำรหัสล่าสุด → กลับหน้าแรกดวล → กลับ Lobby · Esc = ถอยทีละหน้า (ข้ามการลบคำ)
 function pvBack(esc) {
   if (PV.step === 'join' && PV.code.length && !esc) { PV.code.pop(); pvRender(true); return; }
@@ -179,7 +183,7 @@ function pvBind(c) {
   c.on('open', () => {
     clearTimeout(PV.joinTimer); PV.joinTimer = null;
     PV.lastRx = Date.now();
-    pvSend({ t: 'hi', mode: cfg.mode, v: 1 });
+    pvSend({ t: 'hi', mode: cfg.mode, hero: cfg.hero || 'airin', v: 1 });
     if (PV.role === 'host') pvGo(); else pvStep('connecting', 'เข้าห้องแล้ว! รอเริ่ม…');
   });
   c.on('data', pvMsg);
@@ -226,10 +230,15 @@ function pvMsg(m) {
   switch (m.t) {
     case 'hi':
       PV.opp.mode = MODE_TXT[m.mode] ? m.mode : 'th';
-      if (R.pvp) { FOE.name = 'คู่แข่ง · ' + MODE_TXT[PV.opp.mode]; $('#eName').textContent = FOE.name; }
+      PV.opp.hero = (typeof HEROES !== 'undefined' && HEROES[m.hero]) ? m.hero : 'airin';
+      if (R.pvp) {
+        FOE.name = 'คู่แข่ง · ' + MODE_TXT[PV.opp.mode];
+        FOE.sprite = PV.opp.hero; FIG.E.id = PV.opp.hero; lastStageF = -1;
+        $('#eName').textContent = FOE.name; setPortrait();
+      }
       break;
     case 'go': if (PV.role === 'join') pvCountdown(); break;
-    case 'again': PV.opp.again = true; if (PV.step === 'over') { PV.stat = PV.me.again ? 'เริ่มแล้ว!' : 'คู่แข่งอยากดวลอีกตา — พิมพ์ ' + PV.opts[0].w.text; pvRender(); } if (PV.role === 'host' && PV.me.again) pvGo(); break;
+    case 'again': PV.opp.again = true; if (PV.step === 'over') { if (!PV.me.again) SFX.notify(); PV.stat = PV.me.again ? 'เริ่มแล้ว!' : 'คู่แข่งอยากดวลอีกตา — พิมพ์ ' + PV.opts[0].w.text; pvRender(); } if (PV.role === 'host' && PV.me.again) pvGo(); break;
     case 'bye': pvDrop(); break;
     case 'ko': PV.oppKO = true; if (S && R.pvp && S.running) endFight(true); break;
   }
@@ -250,8 +259,10 @@ function pvMsg(m) {
     case 'land': {
       const dmg = n(m.dmg);
       S.pvOut = false; renderWords();
+      SFX.whoosh();
       play(FIG.P, 'attack');
-      setTimeout(() => { if (!S.running) return; hurtE(); spark(E); SFX.hit(1); fx('big', '🔥 -' + dmg, E); shake(); hitstop(110); }, HIT_DELAY);
+      S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
+      setTimeout(() => { if (!S.running) return; S.ehpVisAt = 0; S.ehpVis = S.ehp; hurtE(); spark(E); SFX.hit(1); SFX.crit(); fx('big', '🔥 -' + dmg, E); shake(2); hitstop(110); }, HIT_DELAY);
       S.ehp = Math.max(0, S.ehp - dmg); S.pvHold = performance.now() + 500; S.pvDealt += dmg; addUlt(dmg * 0.8);
       break;
     }
@@ -265,8 +276,9 @@ function pvTakeHit(dmg, k) {
     if (!S.running) return;
     play(FIG.P, 'hurt'); SFX.hurt(); fx('hurtp', '-' + dmg, P);
     if (k === 'ult' || k === 'counter') {
-      flash('red'); shake(); hitstop(k === 'ult' ? 200 : 120); spark(P, k === 'ult' ? 'huge' : '');
+      flash('red'); shake(k === 'ult' ? 3 : 2); hitstop(k === 'ult' ? 200 : 120); spark(P, k === 'ult' ? 'huge' : '');
       fx('bad', k === 'ult' ? 'โดนท่าไม้ตาย!' : 'โดนสวนกลับ!', P, 0, -40);
+      if (S.combo >= 5) SFX.comboBreak();
       if (S.combo >= 3) fx('bad', 'คอมโบหลุด', P, 0, -60);
       S.combo = 0; renderWords();
     } else hitstop(40);
@@ -313,7 +325,7 @@ function startPvpFight() {
   R = newRun();
   Object.assign(R, { pvp: true, revive: 0, shields: 0, php: PVP.hp, pmax: PVP.hp, at: { layer: 0 }, trail: [] });
   Object.assign(R.mod, { comboCap: PVP.comboCap, ultGain: PVP.ultGain, heavy: PVP.heavy });
-  FOE = { id: 'pvp', name: 'คู่แข่ง' + (PV.opp.mode ? ' · ' + MODE_TXT[PV.opp.mode] : ''), icon: '⚔', sprite: 'oni', hp: PVP.hp, dmg: 1, idle: 1, charge: 1, words: WORDS,
+  FOE = { id: 'pvp', name: 'คู่แข่ง' + (PV.opp.mode ? ' · ' + MODE_TXT[PV.opp.mode] : ''), icon: '⚔', sprite: PV.opp.hero || 'airin', hp: PVP.hp, dmg: 1, idle: 1, charge: 1, words: WORDS,
     trait: { th: 'ผู้เล่นจริง — ระวังท่าหนัก!', en: 'ผู้เล่นจริง — ระวังท่าหนัก!' } };
   PV.meKO = PV.oppKO = PV.forfeit = false; PV.lastSt = 0;
   startFight();

@@ -689,8 +689,20 @@ function storyTick(dt) {
   if (L && L.t && !ST.full) {
     const was = Math.floor(ST.shown);
     ST.shown += dt * 38;
-    if (ST.shown >= [...L.t].length) ST.full = true;
-    if (Math.floor(ST.shown) !== was) renderStory();
+    const chars = [...L.t];
+    if (ST.shown >= chars.length) ST.full = true;
+    const now = Math.floor(ST.shown);
+    if (now !== was) {
+      const ch = chars[Math.min(chars.length - 1, now - 1)];
+      if (ch && ch.trim() && L.who !== 'nar') {
+        ST.blipN = (ST.blipN || 0) + 1;
+        if (ST.blipN % 3 === 1) {
+          const base = SPEAKER_PITCH[L.who] || 520;
+          tone(base * (0.94 + Math.random() * 0.12), 0.032, 'triangle', 0.025);
+        }
+      }
+      renderStory();
+    }
   }
 }
 function storyAdvance() {
@@ -713,18 +725,21 @@ function storyInput() {
   const opts = L.say ? [L.w] : L.choice.map(c => c.w);
   const ok = opts.filter(w => match(v, w).ok);
   if (v === '' || ok.length) {
-    if ([...v].length > [...ST.buf].length) SFX.tick();
+    if ([...v].length > [...ST.buf].length) SFX.tick([...v].length);
     ST.buf = v; kb.value = v;
     const done = ok.find(w => match(v, w).full);
-    if (done) { if (L.say) { SFX.block(); return nextLine(); } return pickStory(L.choice.find(c => c.w === done)); }
+    if (done) { if (L.say) { SFX.uiOk(); return nextLine(); } return pickStory(L.choice.find(c => c.w === done)); }
     return renderStory();
   }
-  kb.value = ST.buf; SFX.err(); anim($('#story'), 'err', 230);
+  const prevOk = opts.filter(w => match(ST.buf, w).ok);
+  kb.value = ST.buf;
+  if (checkLayoutMismatch(v, ST.buf, prevOk)) return;
+  SFX.err(); anim($('#story'), 'err', 230);
 }
 function pickStory(c) {
   if (phase !== 'story') return;
   ST.bonus = c.bonus; if (c.ending) ST.ending = c.ending;
-  SFX.block();
+  SFX.uiOk();
   if (c.p) play(FIG.P, c.p);
   if (c.then) ST.lines.splice(ST.i + 1, 0, ...c.then);
   nextLine();
@@ -925,7 +940,7 @@ const HEROES = {
   },
   phimphon: {
     id: 'phimphon', name: 'พิมพ์พร', speaker: '☀️ พิมพ์พร', accent: '#fbbf24',
-    titleArt: 'art/title-phimphon.png', portrait: 'art/portraits/phimphon.png',
+    titleArt: 'art/title-phimphon.png?v=20261205', portrait: 'art/portraits/phimphon.png',
     perk: '☀️ พิมพ์พร · คำแรง (🔥) +25% · เกจอัลติไว +20%',
     ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4', ultTag: '✦ SOLAR OVERLOAD ✦',
     ultTitleAt: 1.9, ultImpactAt: 7.05,
@@ -1043,9 +1058,10 @@ function freshState() {
   }
   return {
     running: false, paused: false, over: false,
-    php: R.php, pmax: R.pmax, ehp, emax: ehp, elem: FOE.elem || null, twins,
+    php: R.php, pmax: R.pmax, ehp, emax: ehp, ehpVis: ehp, ehpVisAt: 0, elem: FOE.elem || null, twins,
     keySwap: null, stealthPeek: 0, lastAtkElem: null, lastAtkSuper: false, overlordHits: 0,
-    shields: R.shields, forgiven: false, enraged: false,
+    shields: R.shields, forgiven: false, enraged: false, defGoldSeen: false, graceResume: 0, introT: 0,
+    pendingBanner: null, pendingToast: null,
     stamina: 100, tired: false, ult: lv('ult') * 20,
     ultMode: false, ultWord: null, ultTime: 0, ultMax: 0,
     combo: 0, maxCombo: 0, buf: '',
@@ -1200,7 +1216,7 @@ function dealDamage(dmg, kind = 'atk', power = 0, twinIdx = null) {
     if (S.ehp <= 0) return endFight(true);
     const dead = S.twins.find(t => t.hp <= 0), live = S.twins.find(t => t.hp > 0);
     if (dead && live && !S.enraged) {
-      S.enraged = true; SFX.warn();
+      S.enraged = true; hitstop(160); flash('purple'); shake(2); SFX.bossRoar();
       banner(`👯 ${dead.name} ล้มลง!`, `${live.icon} ${live.name} โกรธแล้ว — โจมตีถี่ขึ้น!`);
       const liveIdx = S.twins.indexOf(live);
       S.slots.forEach(w => { if (w) w.twin = liveIdx; });
@@ -1210,7 +1226,7 @@ function dealDamage(dmg, kind = 'atk', power = 0, twinIdx = null) {
   S.ehp = Math.max(0, S.ehp - dmg);
   if (S.ehp <= 0) return endFight(true);
   if (FOE.boss && !S.enraged && S.ehp <= S.emax / 2) {
-    S.enraged = true; SFX.warn();
+    S.enraged = true; hitstop(160); flash('purple'); shake(2); SFX.bossRoar();
     let sub = 'โจมตีถี่ขึ้น — ตั้งสติไว้';
     if (FOE.id === 'queen') {
       const nextEl = pick(ELEM_KEYS.filter(e => e !== S.elem));
@@ -1236,21 +1252,26 @@ function addUlt(n) {
   const was = S.ult >= 100;
   const modUlt = activeEndlessMod()?.id === 'blitz' ? 1.3 : 1;
   S.ult = Math.min(S.tut && S.tut.id !== 'ult' ? 90 : 100, S.ult + n * R.mod.ultGain * modUlt);   // ตอนฝึก เกจยังไม่เต็มก่อนถึงขั้นท่าไม้ตาย
-  if (!was && S.ult >= 100) toast('ท่าไม้ตายพร้อม! กด Tab');
+  if (!was && S.ult >= 100) { SFX.ultReady(); toast('ท่าไม้ตายพร้อม! กด Tab'); }
 }
 function addCombo() {
   const step = activeEndlessMod()?.id === 'blitz' ? 2 : 1;
   for (let k = 0; k < step; k++) {
     S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
     if (R.mod.shieldEvery && S.combo % R.mod.shieldEvery === 0) { S.shields++; fx('msg', '+🛡️ โล่', P, 40, -50); }
+    if (S.combo === 5) fx('msg', '✨ 5 COMBO!', P, 0, -55);
+    else if (S.combo === 10) { fx('gold', '🔥 10 COMBO!', P, 0, -55); SFX.ultReady(); }
+    else if (S.combo === 15) fx('gold', '⚡ 15 COMBO!', P, 0, -55);
+    else if (S.combo === 20) { fx('gold', '⚡ 20 FEVER!', P, 0, -55); SFX.ultReady(); }
   }
   if (S.combo >= 2) anim($('#combo'), 'pop', 200);
 }
 
 function trapHit(i) {
   const dmg = Math.round(DIFF[cfg.diff].dmg * 0.65);
-  play(FIG.P, 'hurt'); SFX.hurt(); flash('red'); shake(); hitstop(90);
+  play(FIG.P, 'hurt'); SFX.hurt(); flash('red'); shake(2); hitstop(90);
   fx('hurtp', '☠️ คำหลอก! -' + dmg, P, 0, -10);
+  if (S.combo >= 5) SFX.comboBreak();
   if (S.combo >= 3) fx('bad', 'คอมโบหลุด', P, 0, -45);
   S.combo = 0; S.stats.errors++;
   const safe = R.practice;
@@ -1277,12 +1298,16 @@ function attack(i) {
   const healAmt = (R.mod.leech || 0) + (emod === 'vamp' ? 2 : 0);
   if (healAmt) S.php = Math.min(S.pmax, S.php + healAmt);
   const power = Math.min(1, w.len / 10 + (em > 1 || w.decree ? 0.3 : 0));
+  SFX.whoosh();
   play(FIG.P, 'attack');
+  S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
   setTimeout(() => {
+    S.ehpVisAt = 0; S.ehpVis = S.ehp;
     hurtE(); spark(E, em > 1 || w.decree ? 'blue' : ''); SFX.hit(power);
+    if (em > 1 || w.decree) SFX.crit(); else if (em < 1) SFX.resist();
     const lbl = (w.decree ? '💥 ทลายประกาศิต! -' + dmg : (buffed ? '⚡' : '') + (em > 1 ? `${ELEMENTS[w.elem].icon} แพ้ทาง! -${dmg}` : em < 1 ? `-${dmg} (ต้าน)` : '-' + dmg));
     fx(em > 1 || w.decree ? 'gold' : power > 0.6 ? 'big' : 'dmg', lbl, E, rand(-30, 30));
-    hitstop(50 + power * 70); if (power > 0.5 || em > 1 || w.decree) shake();
+    hitstop(50 + power * 70); if (power > 0.5 || em > 1 || w.decree) shake(w.decree ? 3 : em > 1 ? 2 : 1);
   }, HIT_DELAY);
   addUlt(dmg * 0.8);
   dealDamage(dmg, 'atk', power, w.twin);
@@ -1311,7 +1336,7 @@ function block() {
   const rem = S.enemy.chargeMax - S.enemy.charge;
   const parry = rem <= counterWin() && S.defStart != null && !defEarly();   // ก่อนล้าง S.def (ช่วงทองยาวตามคำ)
   const defLen = S.def ? S.def.len || [...S.def.text].length : 3;
-  S.def = null; S.defStart = null; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
+  S.def = null; S.defStart = null; S.defGoldSeen = false; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
   // กันได้ = คอมโบไม่หลุด แต่ไม่เพิ่ม (เดิม +1 ทุกครั้ง → รอกันอย่างเดียวคอมโบ ×3 ชนะได้โดยไม่ต้องตี)
   anim(P, 'shield', 460); play(FIG.P, 'block'); play(FIG.E, 'attack');
   if (parry) {
@@ -1321,7 +1346,7 @@ function block() {
     S.cBuff = true;
     SFX.counter();
     setTimeout(() => { play(FIG.P, 'attack'); }, 160);
-    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', activeEndlessMod()?.id === 'parry' ? '⚡ คำต่อไป ×3' : '⚡ คำต่อไป ×2', P, 40, -40); shake(); hitstop(140); }, 160 + HIT_DELAY);
+    setTimeout(() => { hurtE(); spark(E); spark(E, 'blue'); fx('gold', dmg ? 'COUNTER! -' + dmg : 'COUNTER!', E, 0, -10); fx('msg', activeEndlessMod()?.id === 'parry' ? '⚡ คำต่อไป ×3' : '⚡ คำต่อไป ×2', P, 40, -40); shake(2); hitstop(140); }, 160 + HIT_DELAY);
     addUlt(COUNTER_ULT); if (dmg) dealDamage(dmg, 'counter');
     if (R.pvp) pvSend({ t: 'blk', c: 1 });
   } else {
@@ -1341,7 +1366,7 @@ function enemyStartCharge() {
   const lang = pickLang();
   const defs = (FOE.def || DEF)[lang];
   let t; do { t = pick(defs); } while (S.slots.some(w => w && w.c[0].b === t[0]) && Math.random() < 0.9);
-  S.def = makeWord(t, lang, 'def'); S.defStart = null;
+  S.def = makeWord(t, lang, 'def'); S.defStart = null; S.defGoldSeen = false;
   S.buf = ''; kb.value = '';
   E.classList.add('charging'); play(FIG.E, 'charge');
   SFX.warn();
@@ -1352,7 +1377,7 @@ function enemyStartCharge() {
 function enemyHit() {
   const glassMult = activeEndlessMod()?.id === 'glass' ? 1.5 : 1;
   const dmg = R.pvp ? S.pvDmg : Math.round(DIFF[cfg.diff].dmg * FOE.dmg * glassMult);
-  S.def = null; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
+  S.def = null; S.defGoldSeen = false; S.enemy.state = 'idle'; S.enemy.t = nextIdle();
   if (R.pvp) pvSend({ t: 'land', dmg: S.shields > 0 ? 0 : dmg });
   E.classList.remove('charging');
   play(FIG.E, 'attack');
@@ -1362,8 +1387,9 @@ function enemyHit() {
       S.shields--; anim(P, 'shield', 460); play(FIG.P, 'block'); SFX.block(); spark(P, 'blue'); fx('msg', 'โล่กันไว้!', P, 40, -20); hitstop(60);
       return;
     }
-    play(FIG.P, 'hurt'); SFX.hurt(); flash('red'); shake(); hitstop(90);
+    play(FIG.P, 'hurt'); SFX.hurt(); flash('red'); shake(2); hitstop(90);
     fx('hurtp', '-' + dmg, P);
+    if (S.combo >= 5) SFX.comboBreak();
     if (S.combo >= 3) fx('bad', 'คอมโบหลุด', P, 0, -40);
     S.combo = 0; renderWords();
     const safe = R.practice;
@@ -1400,9 +1426,15 @@ function mistake() {
     S.php = Math.max(1, S.php - 2);
     fx('hurtp', '-2', P, 24, -22);
   }
-  SFX.err();
-  anim($('#words'), 'err', 230);
+  const willBreak = S.combo >= 5 && !(R.mod.forgive && !S.forgiven);
+  if (willBreak) SFX.comboBreak(); else SFX.err();
   if (S.ultMode) anim($('#ultBox'), 'err', 230);
+  else if (S.def && (!S.buf || match(S.buf, S.def).ok)) anim($('#defBox'), 'err', 230);
+  else {
+    const locked = [...document.querySelectorAll('#words .slot.lock')];
+    if (locked.length) locked.forEach(el => anim(el, 'err', 230));
+    else document.querySelectorAll('#words .slot').forEach(el => anim(el, 'err', 230));
+  }
   if (R.mod.forgive && !S.forgiven && S.combo > 0) { S.forgiven = true; fx('msg', '🧘 ใจนิ่ง', P, 0, -40); return; }
   if (S.combo >= 3) fx('bad', 'คอมโบหลุด', P, 0, -40);
   S.combo = 0;
@@ -1804,8 +1836,10 @@ function ultHit() {
   endUlt();
   playUltCutscene(dmg, () => {
     if (!S || !S.running) return;
+    SFX.whoosh();
     play(FIG.P, 'attack'); airinUltAt = gclock; flash('white');
-    setTimeout(() => { hurtE(); spark(E, 'huge'); fx('big', 'ท่าไม้ตาย! -' + dmg, E, 0, -20); shake(); hitstop(220); }, HIT_DELAY);
+    S.ehpVis = S.ehp; S.ehpVisAt = gclock + HIT_DELAY / 1000;
+    setTimeout(() => { S.ehpVisAt = 0; S.ehpVis = S.ehp; hurtE(); spark(E, 'huge'); fx('big', 'ท่าไม้ตาย! -' + dmg, E, 0, -20); shake(3); hitstop(220); }, HIT_DELAY);
     dealDamage(dmg, 'ult', 1);
     tutEvent('ult');
   });
@@ -1839,6 +1873,23 @@ kb.addEventListener('input', () => onInput());
 kb.addEventListener('focus', syncKbBtn);
 kb.addEventListener('blur', syncKbBtn);
 
+function enterScr(el) {
+  if (el) anim(el, 'scr-enter', 220);
+}
+function checkLayoutMismatch(v, prevBuf, words) {
+  const added = v.startsWith(prevBuf) ? [...v.slice(prevBuf.length)] : [...v];
+  const ch = added[added.length - 1];
+  if (!ch || !words || !words.length) return false;
+  const exp = words.map(w => expectedNext(prevBuf, w)).filter(Boolean);
+  const expThai = exp.length && exp.every(isThai), expLatin = exp.length && exp.every(e => !isThai(e));
+  if ((/[a-zA-Z]/.test(ch) && expThai) || (isThai(ch) && expLatin)) {
+    const sw = IS_TOUCH ? 'แตะปุ่ม 🌐 บนแป้นเพื่อสลับภาษา' : '~ หรือ Alt+Shift';
+    toast(expThai ? `แป้นยังเป็นภาษาอังกฤษ — สลับเป็นไทย (${sw})` : `แป้นยังเป็นภาษาไทย — สลับเป็นอังกฤษ (${sw})`);
+    tone(300, 0.06, 'square', 0.05);
+    return true;
+  }
+  return false;
+}
 function onInput() {
   if (ULT_CINE) { setKb(''); return; }
   if (PAUSED) return pauseInput();
@@ -1849,7 +1900,8 @@ function onInput() {
   if (phase === 'story') return storyInput();
   if (phase === 'pvp') return pvInput();
   if (phase === 'busy') { setKb(''); return; }
-  if (phase === 'menu' || phase === 'result') return menuInput();
+  if (phase === 'result') return resultInput();
+  if (phase === 'menu') return menuInput();
   if (phase === 'shopExit') { setKb(''); return; }
   if (!S || !S.running || S.paused || S.tour || S.ultCine) { setKb(''); return; }
   let v = kb.value.replace(/[`~_]/g, '');
@@ -1876,7 +1928,11 @@ function onInput() {
       if (!v || !match(v, S.def).ok) S.defStart = null;
       else if (S.defStart == null) S.defStart = S.enemy.chargeMax - S.enemy.charge;
     }
-    if (added > 0) { S.stats.correct += added; S.stamina = Math.max(0, S.stamina - 1.1 * added * R.mod.stamCost); SFX.tick(); }
+    if (added > 0) {
+      S.stats.correct += added; S.stamina = Math.max(0, S.stamina - 1.1 * added * R.mod.stamCost);
+      const tKind = S.ultMode ? 'ult' : (S.def && match(v, S.def).ok ? 'def' : 'atk');
+      SFX.tick(S.combo + [...v].length, tKind);
+    }
     const done = ok.find(w => match(v, w).full);
     if (done) fire(done); else renderWords();
     return;
@@ -1885,16 +1941,10 @@ function onInput() {
   const prevOk = validFor(S.buf);
   const added = v.startsWith(S.buf) ? [...v.slice(S.buf.length)] : [];
   setKb(S.buf);
+  if (checkLayoutMismatch(v, S.buf, prevOk)) return;
   const ch = added[added.length - 1];
   if (ch) {
     const exp = prevOk.map(w => expectedNext(S.buf, w)).filter(Boolean);
-    const expThai = exp.length && exp.every(isThai), expLatin = exp.length && exp.every(e => !isThai(e));
-    if ((/[a-zA-Z]/.test(ch) && expThai) || (isThai(ch) && expLatin)) {
-      const sw = IS_TOUCH ? 'แตะปุ่ม 🌐 บนแป้นเพื่อสลับภาษา' : '~ หรือ Alt+Shift';
-      toast(expThai ? `แป้นยังเป็นภาษาอังกฤษ — สลับเป็นไทย (${sw})` : `แป้นยังเป็นภาษาไทย — สลับเป็นอังกฤษ (${sw})`);
-      tone(300, 0.06, 'square', 0.05);
-      return;   // ไม่นับเป็นพิมพ์ผิด
-    }
     if (exp.length === 1 || (S.buf !== '' && exp.length)) S.stats.miss[exp[0]] = (S.stats.miss[exp[0]] || 0) + 1;
   }
   mistake();
@@ -1916,8 +1966,9 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Tab') { e.preventDefault(); tryUlt(); return; }
   if (phase === 'story') {
+    const curL = ST && ST.lines[ST.i];
     if (e.key === 'Escape') { e.preventDefault(); storySkip(); }
-    else if (e.key === 'Enter') { e.preventDefault(); storyAdvance(); }
+    else if (e.key === 'Enter' || (e.key === ' ' && curL && curL.t !== undefined)) { e.preventDefault(); storyAdvance(); }
     return;
   }
   if (phase === 'pvp') {
@@ -1926,10 +1977,22 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (phase === 'menu' && HELP && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); showHelp(false); return; }
+  if (phase === 'menu' && !HELP && !MENU_BUF && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const keys = Object.keys(HEROES);
+    const idx = keys.indexOf(cfg.hero);
+    cfg.hero = keys[(idx + (e.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length];
+    saveCfg(); syncCfgUI();
+    if (R) R.hero = cfg.hero;
+    SFX.uiOk(); toast(currentHero().speaker);
+    return;
+  }
   if (phase === 'menu' && !HELP && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); menuSel(MSEL + (e.key === 'ArrowUp' ? -1 : 1)); SFX.tick(); return; }
   if (e.key === 'Escape') {
     if (canPause()) { e.preventDefault(); setPause(true); return; }
     if (phase === 'choice' && CH && CH.lobbyMenu) { e.preventDefault(); toMenu(); return; }
+    if (phase === 'meta' && MT) { e.preventDefault(); metaDo(MT.exit); return; }
+    if (phase === 'result') { e.preventDefault(); toMenu(); return; }
     return;
   }
   if (e.key === 'Enter') {
@@ -1984,7 +2047,7 @@ if (IS_TOUCH) {
 
 /* ================= Pause + Save/Continue + Restart + Lobby ================= */
 const SAVE_KEY = 'typegame.save.v1';
-let PAUSED = false, PAUSE_SEL = 0, PAUSE_BUF = '';
+let PAUSED = false, PAUSE_SEL = 0, PAUSE_BUF = '', PAUSE_ARMED = 0;
 const PAUSE_ITEMS = [
   { id: 'resume',  w: { th: 'ต่อ',    en: 'resume' }, fn: () => setPause(false) },
   { id: 'restart', w: { th: 'ใหม่',   en: 'again'  }, fn: () => restartGame() },
@@ -2044,16 +2107,19 @@ function pauseInput() {
   const done = v && items.find(p => p.ws.some(w => match(v, w).full));
   if (done) { kb.value = ''; PAUSE_BUF = ''; return done.it.fn(); }
   if (items.some(p => p.ws.some(w => match(v, w).ok))) {
-    if ([...v].length > [...PAUSE_BUF].length) SFX.tick();
+    if ([...v].length > [...PAUSE_BUF].length) SFX.tick([...v].length);
     PAUSE_BUF = v; kb.value = v;
   } else {
+    const prevWs = items.flatMap(p => p.ws).filter(w => match(PAUSE_BUF, w).ok);
     kb.value = ''; PAUSE_BUF = '';
-    if (v) { SFX.err(); anim($('#pauseBtns'), 'err', 230); }
+    if (v && !checkLayoutMismatch(v, '', prevWs)) { SFX.err(); anim($('#pauseBtns'), 'err', 230); }
   }
   renderPause();
 }
 function setPause(p) {
+  const was = PAUSED;
   PAUSED = !!p;
+  PAUSE_ARMED = 0;
   if (S) S.paused = PAUSED;
   PAUSE_BUF = ''; kb.value = '';
   $('#pauseScr').hidden = !PAUSED;
@@ -2061,14 +2127,16 @@ function setPause(p) {
     PAUSE_SEL = 0;
     $('#pauseSub').textContent = pauseStatusText();
     renderPause();
+    enterScr($('#pauseScr'));
     blurKB(); focusKB();
   } else {
+    if (was && phase === 'fight' && S && S.running) S.graceResume = 0.5;
     focusKB(phase === 'fight');
   }
 }
 function cleanupActiveState() {
   cancelUltCine();
-  PAUSED = false; PAUSE_BUF = '';
+  PAUSED = false; PAUSE_BUF = ''; PAUSE_ARMED = 0;
   if (S) {
     if (S.tour) endTour();
     if (S.tut) tutStop();
@@ -2076,7 +2144,9 @@ function cleanupActiveState() {
   }
   ST = null; SHOP = null; PK = null; CH = null;
   E.classList.remove('charging');
-  ['#pauseScr', '#pickScr', '#chScr', '#shopScr', '#resultScr', '#metaScr', '#pvpScr', '#defBox', '#ultBox', '#mechBar', '#twinsHud'].forEach(q => { const el = $(q); if (el) el.hidden = true; });
+  $('#game').classList.remove('combat-active');
+  arena.classList.remove('low-hp', 'fever1', 'fever2', 'fight-intro');
+  ['#pauseScr', '#pickScr', '#chScr', '#shopScr', '#resultScr', '#metaScr', '#pvpScr', '#defBox', '#ultBox', '#mechBar', '#twinsHud', '#pvOppUlt', '#pvIncoming'].forEach(q => { const el = $(q); if (el) el.hidden = true; });
   clearStageFx();
   hideCineUI();
   updatePauseBtn();
@@ -2192,7 +2262,17 @@ function continueRun() {
   else if (snap.stage === 'bossStory') showStory(R.at);
   else showMap();
 }
-function restartGame() {
+function restartGame(force) {
+  const pastFloor1 = R && !R.practice && !R.bossMode && !R.pvp && ((R.at && R.at.layer > 0) || (R.endless && R.wave > 1));
+  if (!force && PAUSED && pastFloor1 && (!PAUSE_ARMED || performance.now() - PAUSE_ARMED > 4000)) {
+    PAUSE_ARMED = performance.now();
+    SFX.warn();
+    $('#pauseSub').textContent = '⚠ กด/พิมพ์ "เริ่มใหม่" อีกครั้งภายใน 4 วิ เพื่อยืนยัน (จะล้างเซฟชั้นนี้)';
+    anim($('#restartBtn'), 'err', 230);
+    setTimeout(() => { if (PAUSED && PAUSE_ARMED && performance.now() - PAUSE_ARMED >= 3900) { PAUSE_ARMED = 0; $('#pauseSub').textContent = pauseStatusText(); } }, 4050);
+    return;
+  }
+  PAUSE_ARMED = 0;
   const mode = R ? { practice: R.practice, adaptive: R.adaptive, bossMode: R.bossMode, bossId: R.bossId, endless: R.endless } : {};
   cleanupActiveState();
   clearSavedRun();
@@ -2304,10 +2384,10 @@ function renderWords() {
 $('#ultBtn').onclick = () => { if (S && S.running && S.ult >= 100 && !S.ultMode) { tryUlt(); focusKB(true); } };
 
 // รูปหน้าศัตรูมุมขวาบน: art/portraits/<sprite>.png (เจนจาก AI Studio แล้ว snap ตารางพิกเซลจริง 149×149)
-const PORTRAITS = new Set(['bandit', 'oni', 'ghost', 'queen', 'mirror', 'phantom', 'jester', 'twins', 'overlord']);
+const PORTRAITS = new Set(['bandit', 'oni', 'ghost', 'queen', 'mirror', 'phantom', 'jester', 'twins', 'overlord', 'airin', 'phimphon']);
 let portKey = null, lastPhp = null;
 function setPortrait() {
-  const pi = $('#ePort i'), key = R && R.pvp ? 'pvp' : (FOE && (FOE.sprite || FOE.id)) || '';
+  const pi = $('#ePort i'), key = (FOE && (FOE.sprite || FOE.id)) || '';
   if (key !== portKey) {
     portKey = key; const has = PORTRAITS.has(key);
     pi.style.backgroundImage = has ? `url(art/portraits/${key}.png)` : '';
@@ -2318,11 +2398,17 @@ function setPortrait() {
   lastPhp = S.php;
 }
 function renderHUD() {
-  const pw = S.php / S.pmax * 100, ew = S.ehp / S.emax * 100;
+  const dispEhp = (S.ehpVisAt && gclock < S.ehpVisAt) ? S.ehpVis : S.ehp;
+  const pw = S.php / S.pmax * 100, ew = dispEhp / S.emax * 100;
   const pwS = pw.toFixed(2) + '%', ewS = ew.toFixed(2) + '%';
   setW($('#phpBar'), pwS); setW($('#phpLag'), pwS);
   setW($('#ehpBar'), ewS); setW($('#ehpLag'), ewS);
-  $('#hud .hpbox.p').classList.toggle('low', S.running && pw <= 30);
+  const isLow = !!(S.running && pw <= 30);
+  $('#hud .hpbox.p').classList.toggle('low', isLow);
+  arena.classList.toggle('low-hp', isLow);
+  arena.classList.toggle('fever1', !!(S.running && S.combo >= 10 && S.combo < 20));
+  arena.classList.toggle('fever2', !!(S.running && S.combo >= 20));
+  $('#game').classList.toggle('combat-active', !!(phase === 'fight' && S.running && !S.tut && !(R && R.adaptive)));
   setPortrait();
   // v5: เพชรบอกความคืบหน้าชั้น + ความแม่น/WPM สด (ซ่อนไว้ใน v3/v4 ด้วย CSS)
   const pipKey = R && R.at && !R.endless && !R.pvp && !R.practice ? R.at.layer : -1;
@@ -2335,7 +2421,7 @@ function renderHUD() {
   const lsTxt = `ACCURACY <b>${st.correct + st.errors ? Math.round(st.correct / (st.correct + st.errors) * 100) : 100}%</b><i>|</i>WPM <b>${S.running ? Math.round(st.correct / 5 / mins) : 0}</b>`;
   setHtml($('#liveStats'), lsTxt);
   setText($('#phpNum'), Math.ceil(S.php) + ' / ' + S.pmax);
-  setText($('#ehpNum'), Math.ceil(S.ehp) + ' / ' + S.emax);
+  setText($('#ehpNum'), Math.ceil(dispEhp) + ' / ' + S.emax);
   setW($('#stBar'), S.stamina.toFixed(1) + '%');
   $('#stamBox').classList.toggle('tired', S.tired);
   setText($('#tired'), S.tired ? 'เหนื่อย! ดาเมจ ×0.5' : '');
@@ -2396,6 +2482,7 @@ function renderHUD() {
     setW($('#defBar'), Math.min(100, e.charge / e.chargeMax * 100).toFixed(2) + '%');
     setW($('#defWin'), Math.min(100, counterWin() / e.chargeMax * 100).toFixed(2) + '%');
     const gold = rem <= counterWin(), early = defEarly();
+    if (gold && !early && !S.defGoldSeen && S.running) { S.defGoldSeen = true; SFX.parryGold(); }
     $('#defBox').classList.toggle('counter', gold && !early);
     $('#defBox').classList.toggle('early', gold && early);
     const px = activeEndlessMod()?.id === 'parry' ? '×3' : '×2';
@@ -2409,12 +2496,28 @@ function renderHUD() {
   }
   arena.classList.toggle('frozen', S.freeze > 0);
   if (R.pvp && S.running) setText($('#eTag'), (S.pvOpp.combo >= 2 ? 'COMBO ' + S.pvOpp.combo : 'PvP') + (S.pvOpp.ult >= 100 ? ' · ⚡ท่าไม้ตายพร้อม' : ''));
+  const oppUlt = $('#pvOppUlt');
+  if (oppUlt) {
+    const showPv = !!(R && R.pvp && S.running);
+    oppUlt.hidden = !showPv;
+    if (showPv) {
+      const u = Math.min(100, Math.max(0, (S.pvOpp && S.pvOpp.ult) || 0));
+      setW($('#pvOppUltFill'), u.toFixed(1) + '%');
+      oppUlt.classList.toggle('ready', u >= 100);
+    }
+  }
+  const pvInc = $('#pvIncoming');
+  if (pvInc) {
+    const qn = (R && R.pvp && S.running && S.pvQ) ? S.pvQ.length : 0;
+    pvInc.hidden = qn <= 0;
+    if (qn > 0) setText(pvInc, `⚡ INCOMING ×${qn}`);
+  }
 }
 
 /* ================= Loop ================= */
 function update(dt) {
   S.stamina = Math.min(100, S.stamina + 14 * dt);
-  if (S.stamina <= 0 && !S.tired) { S.tired = true; renderWords(); }
+  if (S.stamina <= 0 && !S.tired) { S.tired = true; SFX.tired(); fx('bad', '💨 เหนื่อย! ×0.5', P, 0, -45); renderWords(); }
   if (S.tired && S.stamina >= 40) { S.tired = false; renderWords(); }
   // คำหลอกหมดอายุอัตโนมัติใน 6.5 วิ (ถ้าไม่ได้กำลังพิมพ์ค้างอยู่)
   let trapRefreshed = false;
@@ -2441,6 +2544,8 @@ function update(dt) {
     return;
   }
   if ((S.tut && !S.tut.enemyOn) || (R && R.adaptive)) return;   // ตอนฝึก ศัตรูโจมตีเฉพาะขั้นป้องกัน / Adaptive ไม่ชาร์จตี
+  if (S.introT > 0) { S.introT = Math.max(0, S.introT - dt); if (S.introT === 0) arena.classList.remove('fight-intro'); return; }
+  if (S.graceResume > 0) { S.graceResume = Math.max(0, S.graceResume - dt); return; }
   const e = S.enemy;
   if (e.state === 'idle') { if (R.pvp ? S.pvQ.length : (e.t -= dt) <= 0) enemyStartCharge(); }
   else if (e.state === 'charge') { e.charge += dt; if (e.charge >= e.chargeMax) enemyHit(); }
@@ -2593,6 +2698,7 @@ function showChoice({ title, sub, opts, map, lobbyMenu }) {
     }
   });
   $('#pickScr').hidden = true; $('#shopScr').hidden = true; $('#chScr').hidden = false;
+  enterScr($('#chScr'));
   updatePauseBtn();
   kb.value = ''; renderChoice(); blurKB(); focusKB();
 }
@@ -2610,27 +2716,42 @@ function renderChoice() {
     el.classList.toggle('off', CH.buf !== '' && !m.ok);
     el.classList.toggle('lock', CH.buf !== '' && m.ok && !o.off);
   });
+  if (CH.extra) CH.extra.forEach(ex => {
+    const el = $(ex.sel); if (!el) return;
+    const m = match(CH.buf, ex.w);
+    const wEl = el.querySelector('.w');
+    if (wEl) wEl.innerHTML = wordHTML(ex.w, CH.buf);
+    el.classList.toggle('off', CH.buf !== '' && !m.ok);
+    el.classList.toggle('lock', CH.buf !== '' && m.ok);
+  });
 }
 function chInput() {
   const v = kb.value.replace(/[`~_\s]/g, '');
-  const ok = CH.opts.filter(o => !o.off && match(v, o.w).ok);
+  const all = CH.extra ? CH.opts.concat(CH.extra) : CH.opts;
+  const ok = all.filter(o => !o.off && match(v, o.w).ok);
   if (v === '' || ok.length) {
-    if ([...v].length > [...CH.buf].length) SFX.tick();
+    if ([...v].length > [...CH.buf].length) SFX.tick([...v].length);
     CH.buf = v; kb.value = v;
     const done = ok.find(o => match(v, o.w).full);
     if (done) chDo(done); else renderChoice();
     return;
   }
-  kb.value = CH.buf; SFX.err(); anim($('#chCards'), 'err', 230);
+  const prevOk = all.filter(o => !o.off && match(CH.buf, o.w).ok).map(o => o.w);
+  kb.value = CH.buf;
+  if (checkLayoutMismatch(v, CH.buf, prevOk)) return;
+  SFX.err(); anim($('#chCards'), 'err', 230);
 }
 function chDo(o) {
   if (phase !== 'choice' || o.off) return;
-  phase = 'busy'; kb.value = ''; SFX.block();
+  phase = 'busy'; kb.value = ''; SFX.uiOk();
   $('#chScr').hidden = true;
   if (o.fn() === 'pick') return showPick(true);
   if (!o.nd && !o.end) showMap();
 }
 
+function triggerSlotPopIn() {
+  [0, 1, 2].forEach(i => { const el = $('#s' + i); if (el) anim(el, 'pop-in', 420); });
+}
 function startFight(restore) {
   ST = null; hideCineUI(); PAUSED = false;
   S = freshState();
@@ -2675,15 +2796,29 @@ function startFight(restore) {
   saveRunSnapshot('fight');
   kb.value = ''; focusKB(true); ac();
   renderWords();
-  banner(FOE.icon + ' ' + FOE.name, trait(FOE));
-  if (!restore && R.trail.length === 1) toast(cfg.mode === 'en' ? 'พร้อม! ตั้งแป้นเป็นภาษาอังกฤษ' : cfg.mode === 'th' ? 'พร้อม! ตั้งแป้นเป็นภาษาไทย' : IS_TOUCH ? 'พร้อม! สลับภาษาด้วยปุ่ม 🌐 บนแป้น' : 'พร้อม! สลับแป้นด้วย ~ หรือ Alt+Shift');
-  if (!R.practice && !R.bossMode && !navigator.webdriver && !lsGet(TOUR_KEY)) startTour();   // ไฟต์จริงครั้งแรก → แนะนำหน้าจอ
+  const bTitle = FOE.icon + ' ' + FOE.name, bSub = trait(FOE);
+  const firstToast = (!restore && R.trail.length === 1) ? (cfg.mode === 'en' ? 'พร้อม! ตั้งแป้นเป็นภาษาอังกฤษ' : cfg.mode === 'th' ? 'พร้อม! ตั้งแป้นเป็นภาษาไทย' : IS_TOUCH ? 'พร้อม! สลับภาษาด้วยปุ่ม 🌐 บนแป้น' : 'พร้อม! สลับแป้นด้วย ~ หรือ Alt+Shift') : '';
+  const willTour = !R.practice && !R.bossMode && !R.pvp && !navigator.webdriver && !lsGet(TOUR_KEY);
+  if (!restore && !R.pvp) { S.introT = 0.7; arena.classList.add('fight-intro'); }
+  if (willTour) {
+    S.pendingBanner = [bTitle, bSub];
+    S.pendingToast = firstToast;
+    startTour();   // ไฟต์จริงครั้งแรก → แนะนำหน้าจอก่อน แล้วค่อยแสดง banner/toast
+  } else {
+    triggerSlotPopIn();
+    banner(bTitle, bSub);
+    if (firstToast) toast(firstToast);
+  }
 }
 
 function endFight(win) {
   if (!S.running) return;
   S.running = false; S.stats.end = performance.now();
   S.def = null; E.classList.remove('charging'); $('#defBox').hidden = true; $('#ultBox').hidden = true; $('#mechBar').hidden = true; $('#twinsHud').hidden = true;
+  if ($('#pvOppUlt')) $('#pvOppUlt').hidden = true;
+  if ($('#pvIncoming')) $('#pvIncoming').hidden = true;
+  $('#game').classList.remove('combat-active');
+  arena.classList.remove('low-hp', 'fever1', 'fever2', 'fight-intro');
   if (R.pvp) return pvEnd(win);
   // รวมสถิติเข้ารัน + สะสมแป้นที่พลาดบ่อยลง META.miss เพื่อใช้ในโหมด Adaptive Training
   const st = S.stats, T = R.stats;
@@ -2701,10 +2836,12 @@ function endFight(win) {
   const last = !!FOE.boss && !R.endless && !standalone;
   phase = 'busy';   // ล็อกการพิมพ์/Enter จนกว่าหน้าเลือกอัปเกรดหรือหน้าสรุปจะขึ้น
   updatePauseBtn();
+  if (win) { hitstop(180); flash('white'); shake(2); }
   setTimeout(() => {
     if (phase !== 'busy') return;
     play(win ? FIG.E : FIG.P, 'ko'); play(win ? FIG.P : FIG.E, 'win');
     fx(win ? 'big' : 'hurtp', win ? 'K.O.!' : 'แพ้...', win ? E : P, 0, -30);
+    if (win) banner(FOE.boss ? '👑 BOSS CLEAR!' : '⚔ STAGE CLEAR!', 'K.O.!');
     if (coins) setTimeout(() => fx('gold', `+${coins} 🪙`, P, 0, -60), 350);
     win ? SFX.win() : SFX.lose();
   }, 380);   // หลังเฟรมโดนตีของทุกท่า (โจมตี 180ms, สวนกลับ 340ms)
@@ -2749,7 +2886,7 @@ function showPick(training, savedPick) {
   $('#pickCards').querySelectorAll('.upc').forEach(b => b.onclick = () => choose(PK.cards[+b.dataset.i]));
   $('#pickOwned').innerHTML = R.ups.length ? 'มีอยู่แล้ว: ' + R.ups.map(esc).join(' · ') : '';
   kb.value = ''; renderPick();
-  $('#pickScr').hidden = false; blurKB(); focusKB();
+  $('#pickScr').hidden = false; enterScr($('#pickScr')); blurKB(); focusKB();
 }
 function renderPick() {
   $('#pickCards').querySelectorAll('.upc').forEach((el, i) => {
@@ -2763,18 +2900,21 @@ function pickInput() {
   const v = kb.value.replace(/[`~_\s]/g, '');
   const ok = PK.cards.filter(c => match(v, c.w).ok);
   if (v === '' || ok.length) {
-    if ([...v].length > [...PK.buf].length) SFX.tick();
+    if ([...v].length > [...PK.buf].length) SFX.tick([...v].length);
     PK.buf = v; kb.value = v;
     const done = ok.find(c => match(v, c.w).full);
     if (done) choose(done); else renderPick();
     return;
   }
-  kb.value = PK.buf; SFX.err(); anim($('#pickCards'), 'err', 230);
+  const prevOk = PK.cards.filter(c => match(PK.buf, c.w).ok).map(c => c.w);
+  kb.value = PK.buf;
+  if (checkLayoutMismatch(v, PK.buf, prevOk)) return;
+  SFX.err(); anim($('#pickCards'), 'err', 230);
 }
 function choose(c) {
   if (phase !== 'pick') return;
   applyUp(c.up);
-  SFX.block();
+  SFX.uiOk();
   $('#pickScr').hidden = true;
   showMap();
 }
@@ -2810,6 +2950,7 @@ function showShop(savedShop) {
          roll: { w: makeWord(SHOP_CMD[L].roll, L, 'roll') }, leave: { w: makeWord(SHOP_CMD[L].leave, L, 'leave') } };
   $('#shopPath').innerHTML = trailHTML();
   $('#pickScr').hidden = true; $('#shopScr').hidden = false;
+  enterScr($('#shopScr'));
   updatePauseBtn();
   saveRunSnapshot('shop');
   kb.value = ''; renderShop(true); blurKB(); focusKB();
@@ -2847,20 +2988,23 @@ function shopInput() {
   const v = kb.value.replace(/[`~_\s]/g, '');
   const ok = shopOpts().filter(o => match(v, o.w).ok);
   if (v === '' || ok.length) {
-    if ([...v].length > [...SHOP.buf].length) SFX.tick();
+    if ([...v].length > [...SHOP.buf].length) SFX.tick([...v].length);
     SHOP.buf = v; kb.value = v;
     const done = ok.find(o => match(v, o.w).full);
     if (done) shopDo(done); else renderShop();
     return;
   }
-  kb.value = SHOP.buf; SFX.err(); anim($('#shopCards'), 'err', 230);
+  const prevOk = shopOpts().filter(o => match(SHOP.buf, o.w).ok).map(o => o.w);
+  kb.value = SHOP.buf;
+  if (checkLayoutMismatch(v, SHOP.buf, prevOk)) return;
+  SFX.err(); anim($('#shopCards'), 'err', 230);
 }
 function catSay(kind, st) { SHOP.say = pick(SHOP_SAY[kind]); if (st) { SHOP.st = st; SHOP.t = 0; } }
 function shopDo(o) {
   if (phase !== 'shop' || o.sold) return;
   SHOP.buf = ''; kb.value = '';
   if (o === SHOP.leave) {
-    catSay('bye', 'wave'); renderShop(); SFX.block();
+    catSay('bye', 'wave'); renderShop(); SFX.uiOk();
     phase = 'shopExit';
     setTimeout(() => { $('#shopScr').hidden = true; showMap(); }, 700);
     return;
@@ -2888,6 +3032,89 @@ function shuffle(a) {
   return a;
 }
 
+function setResHeroPose(win) {
+  const el = $('#resHeroPose');
+  if (!el) return;
+  const id = heroId();
+  el.src = id === 'phimphon'
+    ? (win ? 'art/poses/phimphon-win-3.png' : 'art/poses/phimphon-hurt-2.png')
+    : (win ? 'art/poses/airin-win-5.png' : 'art/poses/airin-hurt-2b.png');
+  el.alt = currentHero().name;
+  el.hidden = false;
+}
+function setResRank(win, acc, wpm) {
+  const el = $('#resRank');
+  if (!el) return;
+  const rk = win ? (acc >= 96 && wpm >= 35 ? 'S' : acc >= 90 ? 'A' : 'B') : (acc >= 92 ? 'B' : 'C');
+  el.textContent = rk;
+  el.dataset.rank = rk;
+}
+const RES_MENU_DEFS = [
+  { id: 'again',  sel: '#againBtn', w: { th: 'ใหม่',   en: 'again'  }, fn: () => again() },
+  { id: 'adapt',  sel: '#adaptBtn', w: { th: 'ฝึก',    en: 'drill'  }, fn: () => startAdaptiveTraining() },
+  { id: 'shrine', sel: '#metaBtn2', w: META_OPEN,                      fn: () => showMeta() },
+  { id: 'lobby',  sel: '#menuBtn',  w: { th: 'ล็อบบี้', en: 'lobby'  }, fn: () => toMenu() }
+];
+function resultMenuItems() {
+  const L = metaLang();
+  return RES_MENU_DEFS.map(it => ({
+    it,
+    ws: Object.entries(it.w).map(([l, t]) => makeWord(t, l, 'open')),
+    disp: makeWord(it.w[L], L, 'open')
+  }));
+}
+function renderResultMenu() {
+  resultMenuItems().forEach(p => {
+    const el = $(p.it.sel);
+    if (!el) return;
+    let wEl = el.querySelector('.w');
+    if (!wEl) { wEl = document.createElement('span'); wEl.className = 'w'; el.appendChild(wEl); }
+    const ok = p.ws.some(w => match(MENU_BUF, w).ok);
+    const h = wordHTML(p.disp, match(MENU_BUF, p.disp).ok ? MENU_BUF : '');
+    wEl.innerHTML = MENU_BUF ? h : h.replace('class="next"', 'class="rest"');
+    el.classList.toggle('lock', MENU_BUF !== '' && ok);
+    el.classList.toggle('off', MENU_BUF !== '' && !ok);
+  });
+}
+function resultInput() {
+  const v = kb.value.replace(/[`~_\s]/g, ''), its = resultMenuItems();
+  const done = v && its.find(p => p.ws.some(w => match(v, w).full));
+  if (done) { kb.value = ''; MENU_BUF = ''; renderResultMenu(); SFX.uiOk(); return done.it.fn(); }
+  if (its.some(p => p.ws.some(w => match(v, w).ok))) {
+    if ([...v].length > [...MENU_BUF].length) SFX.tick([...v].length);
+    MENU_BUF = v; kb.value = v;
+  } else {
+    const prevWs = its.flatMap(p => p.ws).filter(w => match(MENU_BUF, w).ok);
+    kb.value = ''; MENU_BUF = '';
+    if (v && !checkLayoutMismatch(v, '', prevWs)) { SFX.err(); anim($('#resultScr .row2'), 'err', 230); }
+  }
+  renderResultMenu();
+}
+function setResTab(tab) {
+  const btns = document.querySelectorAll('#resultScr [data-res-tab]');
+  if (!btns.length) return;
+  btns.forEach(b => {
+    const on = b.dataset.resTab === tab;
+    b.classList.toggle('sel', on);
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#resultScr [data-res-pane], #resultScr [data-res-panel]').forEach(p => {
+    const k = p.dataset.resPane || p.dataset.resPanel;
+    p.hidden = k !== tab;
+  });
+}
+function initResTabs() {
+  const btns = document.querySelectorAll('#resultScr [data-res-tab]');
+  if (!btns.length) return;
+  btns.forEach(b => {
+    if (!b._resTabBound) {
+      b._resTabBound = true;
+      b.addEventListener('click', () => { SFX.tick(); setResTab(b.dataset.resTab); focusKB(); });
+    }
+  });
+  setResTab('summary');
+}
 /* ---------- result ---------- */
 function showResult(win) {
   phase = 'result';
@@ -2923,7 +3150,9 @@ function showResult(win) {
     const top = Object.entries(st.miss).sort((a, b) => b[1] - a[1]).slice(0, 6);
     $('#resTop').innerHTML = top.length ? 'พลาดบ่อยที่สุด: ' + top.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ') : 'ไม่พลาดเลย เยี่ยมมาก! 🎉';
     $('#resultScr').hidden = false;
-    kb.value = ''; MENU_BUF = ''; blurKB(); focusKB();
+    kb.value = ''; MENU_BUF = '';
+    setResHeroPose(win); setResRank(win, acc, wpm); initResTabs(); renderResultMenu(); enterScr($('#resultScr'));
+    blurKB(); focusKB();
     return;
   }
   $('#resTitle').textContent = win ? (R.ending === 'true' ? '👑 ตำนานแห่งคีย์บอร์ด!' : 'พิชิตรัน!') : 'แพ้...';
@@ -2953,7 +3182,9 @@ function showResult(win) {
     ? 'พลาดบ่อยที่สุด: ' + top.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ')
     : 'ไม่พลาดเลย เยี่ยมมาก! 🎉';
   $('#resultScr').hidden = false;
-  kb.value = ''; MENU_BUF = ''; blurKB(); focusKB();
+  kb.value = ''; MENU_BUF = '';
+  setResHeroPose(win); setResRank(win, acc, wpm); initResTabs(); renderResultMenu(); enterScr($('#resultScr'));
+  blurKB(); focusKB();
 }
 
 /* ---------- ศาลเจ้า (พิมพ์เพื่ออัปเกรดถาวร) ---------- */
@@ -2977,14 +3208,15 @@ function showMeta() {
   updatePauseBtn();
   const L = metaLang();
   const dual = (obj, kind) => ({ w: makeWord(obj[L], L, kind), ws: Object.entries(obj).map(([l, t]) => makeWord(t, l, kind)) });
-  MT = { buf: '', back, opts: PERKS.map(p => ({ p, ...dual(p.w, 'perk') })), exit: dual(META_EXIT, 'exit'), reset: dual(META_RESET, 'exit'), armed: 0 };
+  MT = { buf: '', back, opts: PERKS.map(p => ({ p, ...dual(p.w, 'perk') })), exit: dual(META_EXIT, 'exit'), reset: dual(META_RESET, 'exit'), adapt: null, armed: 0 };
   $('#metaSub').textContent = `เล่นมาแล้ว ${META.runs} รัน · พิชิต ${META.wins} · ได้เศษคริสตัลรวม ${META.total} 💎`;
   const mw = $('#metaWeak');
   if (mw) {
     const wk = topWeakKeys(cfg.mode, 6, true);
     if (wk.length) {
       mw.hidden = false;
-      mw.innerHTML = `<span>🎯 แป้นที่พลาดสะสม: ${wk.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ')}</span><button type="button" id="metaAdaptBtn">ฝึกเจาะจง</button>`;
+      MT.adapt = dual({ th: 'ซ้อม', en: 'drill' }, 'exit');
+      mw.innerHTML = `<span>🎯 แป้นที่พลาดสะสม: ${wk.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ')}</span><button type="button" id="metaAdaptBtn">ฝึกเจาะจง <span class="w"></span></button>`;
       $('#metaAdaptBtn').onclick = () => { $('#metaScr').hidden = true; startAdaptiveTraining(); };
     } else mw.hidden = true;
   }
@@ -2996,9 +3228,10 @@ function showMeta() {
   $('#metaAct [data-a=exit]').onclick = () => metaDo(MT.exit);
   $('#metaAct [data-a=reset]').onclick = () => metaDo(MT.reset);
   $('#startScr').hidden = true; $('#resultScr').hidden = true; $('#metaScr').hidden = false;
+  enterScr($('#metaScr'));
   kb.value = ''; renderMeta(); blurKB(); focusKB();
 }
-const metaOpen = () => MT.opts.filter(o => lv(o.p.id) < o.p.max).concat(MT.exit, MT.reset);
+const metaOpen = () => MT.opts.filter(o => lv(o.p.id) < o.p.max).concat(MT.exit, MT.reset, MT.adapt ? [MT.adapt] : []);
 function renderMeta() {
   $('#metaShards').textContent = `💎 ${META.shards}`;
   $('#metaCards').querySelectorAll('.upc').forEach((el, i) => {
@@ -3016,6 +3249,15 @@ function renderMeta() {
     ex.querySelector('.w').innerHTML = wordHTML(o.w, match(MT.buf, o.w).ok ? MT.buf : '');
     ex.classList.toggle('off', MT.buf !== '' && !mOk); ex.classList.toggle('lock', MT.buf !== '' && mOk);
   });
+  if (MT.adapt) {
+    const ab = $('#metaAdaptBtn'), mOk = MT.adapt.ws.some(w => match(MT.buf, w).ok);
+    if (ab) {
+      const wEl = ab.querySelector('.w');
+      if (wEl) wEl.innerHTML = wordHTML(MT.adapt.w, match(MT.buf, MT.adapt.w).ok ? MT.buf : '');
+      ab.classList.toggle('off', MT.buf !== '' && !mOk);
+      ab.classList.toggle('lock', MT.buf !== '' && mOk);
+    }
+  }
   const armed = MT.armed && performance.now() - MT.armed < 5000;
   $('#metaAct [data-a=reset]').classList.toggle('armed', !!armed);
   $('#metaResetTip').textContent = armed ? `⚠ ลบถาวร! พิมพ์ ${MT.reset.w.text} อีกครั้งภายใน 5 วิเพื่อยืนยัน` : 'เศษคริสตัล อัปเกรด สถิติ และเซฟ';
@@ -3024,13 +3266,16 @@ function metaInput() {
   const v = kb.value.replace(/[`~_\s]/g, '');
   const ok = metaOpen().filter(o => o.ws.some(w => match(v, w).ok));
   if (v === '' || ok.length) {
-    if ([...v].length > [...MT.buf].length) SFX.tick();
+    if ([...v].length > [...MT.buf].length) SFX.tick([...v].length);
     MT.buf = v; kb.value = v;
     const done = ok.find(o => o.ws.some(w => match(v, w).full));
     if (done) metaDo(done); else renderMeta();
     return;
   }
-  kb.value = MT.buf; SFX.err(); anim($('#metaCards'), 'err', 230);
+  const prevWs = metaOpen().flatMap(o => o.ws).filter(w => match(MT.buf, w).ok);
+  kb.value = MT.buf;
+  if (checkLayoutMismatch(v, MT.buf, prevWs)) return;
+  SFX.err(); anim($('#metaCards'), 'err', 230);
 }
 function metaDo(o) {
   if (phase !== 'meta') return;
@@ -3040,6 +3285,9 @@ function metaDo(o) {
     (phase === 'result' ? $('#resultScr') : $('#startScr')).hidden = false;
     if (phase === 'result') { const rg = $('#resGain'); rg.innerHTML = (rg.dataset.base || rg.innerHTML) + ` → เหลือ <span class="shard">${META.shards} 💎</span>`; }
     renderMetaBar(); blurKB(); focusKB(); return;
+  }
+  if (o === MT.adapt) {
+    $('#metaScr').hidden = true; SFX.uiOk(); startAdaptiveTraining(); return;
   }
   if (o === MT.reset) {
     if (!MT.armed || performance.now() - MT.armed > 5000) {
@@ -3101,9 +3349,13 @@ function menuInput() {
   const done = v && its.find(i => i.ws.some(w => match(v, w).full));
   if (done) { kb.value = ''; MENU_BUF = ''; renderMenu(); return done.m.fn(); }
   if (its.some(i => i.ws.some(w => match(v, w).ok))) {
-    if ([...v].length > [...MENU_BUF].length) SFX.tick();
+    if ([...v].length > [...MENU_BUF].length) SFX.tick([...v].length);
     MENU_BUF = v;
-  } else { kb.value = ''; MENU_BUF = ''; if (v && phase === 'menu') { SFX.err(); anim($('#menuList'), 'err', 230); } }
+  } else {
+    const prevWs = its.flatMap(i => i.ws).filter(w => match(MENU_BUF, w).ok);
+    kb.value = ''; MENU_BUF = '';
+    if (v && phase === 'menu' && !checkLayoutMismatch(v, '', prevWs)) { SFX.err(); anim($('#menuList'), 'err', 230); }
+  }
   renderMenu();
 }
 let MSEL = 0;   // เมนูที่เลือกด้วยลูกศร
@@ -3260,7 +3512,9 @@ function showEndlessResult() {
   $('#resTop').innerHTML = top.length ? 'พลาดบ่อยที่สุด: ' + top.map(([c, n]) => `<b>${esc(dispChar(c))}</b> (${n})`).join(' · ') : 'ไม่พลาดเลย เยี่ยมมาก! 🎉';
   $('#againBtn').innerHTML = '🔄 เล่น Endless ใหม่ <kbd>Enter</kbd>';
   $('#resultScr').hidden = false;
-  kb.value = ''; MENU_BUF = ''; blurKB(); focusKB();
+  kb.value = ''; MENU_BUF = '';
+  setResHeroPose(rec || R.cleared >= 5); setResRank(rec || R.cleared >= 5, acc, wpm); initResTabs(); renderResultMenu(); enterScr($('#resultScr'));
+  blurKB(); focusKB();
 }
 $('#endlessBtn').onclick = startEndless;
 
@@ -3449,6 +3703,7 @@ function toMenu() {
   if (R) R.hero = cfg.hero;
   applyHeroUI();
   $('#startScr').hidden = false;
+  enterScr($('#startScr'));
   MSEL = 0;
   renderMetaBar(); renderMenu(); updatePauseBtn(); blurKB(); focusKB();
 }
@@ -3544,6 +3799,9 @@ function endTour() {
   $('#tourBlock').hidden = $('#tourHole').hidden = $('#tourTip').hidden = true;
   lsSet(TOUR_KEY, '1');
   if (!S.stats.correct && !S.stats.words && !S.stats.errors) { S.activeTime = 0; S.stats.start = performance.now(); }   // ไม่นับเวลาที่อ่านคำแนะนำ
+  if (S.introT > 0) triggerSlotPopIn();
+  if (S.pendingBanner) { const [bt, bs] = S.pendingBanner; S.pendingBanner = null; banner(bt, bs); }
+  if (S.pendingToast) { const pt = S.pendingToast; S.pendingToast = null; toast(pt); }
   renderWords(); focusKB(true);
 }
 $('#tourNext').onclick = () => tourGo(1);
@@ -3581,8 +3839,11 @@ function showBossSelect() {
   $('#chTop').innerHTML = `<button type="button" class="fb-banner" id="finalBossBtn">` +
     `<img src="${OVERLORD_PORT}" alt="${esc(FINAL_BOSS.name)}">` +
     `<div class="fb-info"><div class="fb-tag">FINAL BOSS · +30 💎</div><div class="fb-nm">👑 ${esc(FINAL_BOSS.name)}</div><div class="fb-ds">${esc(trait(FINAL_BOSS))}</div></div>` +
-    `<span class="fb-cta">⚔ ท้าดวลเลย</span></button>`;
+    `<span class="fb-cta">⚔ ท้าดวลเลย <span class="w"></span></span></button>`;
   $('#finalBossBtn').onclick = () => startBossChallenge('overlord');
+  const fbLang = metaLang();
+  CH.extra = [{ sel: '#finalBossBtn', w: makeWord(fbLang === 'en' ? 'final' : 'สุดท้าย', fbLang, 'choice'), fn: () => startBossChallenge('overlord'), end: 1 }];
+  renderChoice();
   $('#chCards').style.display = 'grid';
   $('#chCards').style.gridTemplateColumns = 'repeat(auto-fit,minmax(220px,1fr))';
 }

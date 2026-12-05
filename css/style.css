@@ -548,7 +548,7 @@ body.cine #game{background:#000}
 #heroPerk{margin:6px 0 0 14px;display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:12.5px;font-weight:600;
   background:#1f1103d9;border:1px solid #fbbf2488;color:#fde68a;box-shadow:0 0 14px #f59e0b44}
 #heroPerk[hidden]{display:none}
-#startScr.hero-phimphon #heroArt{filter:drop-shadow(0 0 28px #fbbf2488)}
+#startScr.hero-phimphon #heroArt{bottom:-8px;filter:drop-shadow(0 0 28px #fbbf2499) drop-shadow(0 0 10px #f59e0b66)}
 .seg[data-group=hero] .opt.sel[data-v=phimphon]{background:linear-gradient(135deg,#d97706,#ea580c);box-shadow:0 0 14px #fbbf2499}
 body.hero-phimphon .port.p i{background-image:url(../art/portraits/phimphon.png);background-size:cover;background-position:center}
 body.hero-phimphon.hud5 .port.p i{background-image:url(../art/portraits/phimphon.png)}
@@ -1468,4 +1468,284 @@ body.hud5 #chScr:has(.fb-banner) .upc .ds{min-height:28px;margin:2px 0 7px}
   body.hud5 .slot.decree .w{font-size:15px;line-height:20px}
   .ts-stats .ts-chip{padding:2px 8px;font-size:11.5px}
 }
+
+/* ==================== Phase 5: Arcade Polish & Unified UI v6 ==================== */
+
+/* ---- 1. Full-Viewport Ambient Framing (>1280px) ---- */
+body{background:radial-gradient(ellipse at 50% 0%,#1a0f3d 0%,#0b0718 58%,#05020e 100%)}
+@media (min-width:1281px){
+  #game{border-left:1px solid #6b5cff44;border-right:1px solid #6b5cff44;box-shadow:0 0 90px #6b5cff26,0 0 0 1px #05020f}
+}
+
+/* ---- 2. Title Screen (#startScr): Grid-Safe + Chamfered Cyberpunk Framing + CTA Hierarchy ---- */
+#startScr{display:grid;grid-template-rows:auto 1fr auto;align-content:stretch;padding:12px max(24px,4.5vw) max(14px,3vh)}
+#startScr[hidden]{display:none}
+#startScr .ts-stats{position:relative;top:auto;right:auto;justify-self:end;margin-right:84px;max-width:calc(100% - 92px);z-index:2}
+#startScr .ts-main{position:relative;left:auto;top:auto;align-self:center;width:min(440px,46vw);margin:4px 0;z-index:2}
+#startScr .ts-bar{position:relative;left:auto;bottom:auto;align-self:end;max-width:min(680px,56vw);gap:8px;z-index:2}
+
+/* Chamfered hud5 framing for Title & Phase-4 controls (0px radius, clip-path, neon borders) */
+.tagline{border-radius:0;border:2px solid var(--cy,#38e8ff);background:#0c0722e6;box-shadow:0 0 18px #38e8ff55,3px 3px 0 #0008;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transform:none}
+.ts-stats span,.ts-stats .ts-chip{border-radius:0;background:#0c0722e6;border:1px solid #38e8ff77;padding:3px 12px;
+  box-shadow:2px 2px 0 #0008;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+.ts-stats .ts-chip{border-color:#c084fc99;background:#1b0f42e6}
+.ts-stats .ts-chip:hover{border-color:#38e8ff;background:#2b1668}
+.seg{border-radius:0;background:#0c0722e6;border:1px solid #6b5cff99;padding:3px;box-shadow:3px 3px 0 #0008;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.seg .opt{border-radius:0;padding:5px 11px;font-size:14px}
+.seg .opt.sel{background:linear-gradient(90deg,#6d28d9,#9333ea);box-shadow:inset 0 0 0 1px #f0abfc,0 0 12px #a855f788}
+.seg-btn{border-radius:0;background:#0c0722e6;border:1px solid #6b5cff99;padding:5px 12px;font-size:14px;box-shadow:3px 3px 0 #0008;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.seg-btn:hover{border-color:#38e8ff}
+#heroPerk{border-radius:0;border:1px solid #fbbf24aa;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.chip-btn,.meta-weak,.meta-weak button,#coach .ch-btn,.st-skip,.uc-skip{border-radius:0;
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.meta-weak{border:1px solid #38e8ff77;background:#091426e6;box-shadow:3px 3px 0 #0008}
+.meta-weak[hidden]{display:none}
+.chip-btn{border:1px solid #38e8ff88;background:#160d3ae6;box-shadow:3px 3px 0 #0008}
+.chip-btn:hover{border-color:#38e8ff;background:#261664}
+
+/* Title Menu Trigger Keycaps + Primary CTA Hierarchy */
+.mi .w{background:#090518e0;border:1px solid #c084fc77;padding:1px 9px;border-radius:0;opacity:1;color:#f3e8ff;
+  text-shadow:0 1px 2px #000;box-shadow:inset 0 -2px 0 #3b2a77,2px 2px 0 #0007}
+.mi .w .rest{color:#e9d5ff}
+.mi.sel .w,.mi.lock .w{border-color:#f0abfc;background:#1c0f3ef0;color:#fff;box-shadow:inset 0 -2px 0 #7c3aed,0 0 10px #c084fc66}
+#startBtn,#continueBtn{padding:min(9px,1vh) 16px;font-size:clamp(18px,2vw,23px);font-weight:700;margin-bottom:3px;
+  border-left:4px solid var(--cy,#38e8ff);background:linear-gradient(90deg,#2b1566cc,#12092e55 72%,transparent)}
+#startBtn.sel{border-left-color:#fde047;background:linear-gradient(90deg,#7c3aedf2,#c026d3cc 62%,transparent);box-shadow:-6px 0 28px -4px #e879f9}
+#helpBtn{margin-top:4px;opacity:.88}
+
+/* ---- 3. Combat HUD Symmetry, Overlap Fixes & Integrated Console ---- */
+body.hud5 #mute,body.hud5 #bgmBtn,body.hud5 #tourBtn,body.hud5 #pauseBtn{top:6px;width:28px;height:22px;font-size:12px}
+body.hud5 #mute{right:16px}
+body.hud5 #bgmBtn{right:48px}
+body.hud5 #tourBtn{right:80px}
+body.hud5 #pauseBtn{right:112px}
+body.hud5 #hud{padding:34px 16px 18px;gap:14px}
+body.hud5 #arena{--hudH:120px}
+
+/* Fix #mechBar vs #combo overlap */
+body.hud5:has(#combo:not(:empty)) #mechBar:not(.adaptive){top:calc(var(--hudH) + 32px)}
+
+/* Move PARRY! (#defBox) to lower-center of #arena (clear of fighters' faces, near typing sightline) */
+body.hud5 #defBox,body.hud5 #arena.hasMech #defBox{top:auto;bottom:34px}
+body.hud5 #toast{bottom:52px;z-index:18}
+
+/* Auto-hide #legend during active combat */
+#game.combat-active #legend{opacity:0;pointer-events:none}
+#game.combat-active #bottom .hint{opacity:.45}
+
+/* Crisp tabular-nums on combat & shrine readouts */
+body.hud5 .hpbox .num,body.hud5 .slot .dmg,body.hud5 .ult small,body.hud5 #metaScr .upc .pr{
+  font-family:Kanit,'Pixelify Sans',sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+body.hud5 .hpbox .num{font-size:14px}
+
+/* Reclaim Console Width + Floating Typing Pill + Seamless Arena Integration */
+body.hud5 #console{grid-template-columns:1fr;margin:-14px 16px 0;z-index:16;background:none;clip-path:none;overflow:visible}
+body.hud5 #console::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,#38e8ffaa,#6b5cffcc 50%,#ff3fd8aa);
+  clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%,0 22px);pointer-events:none}
+body.hud5 #console::after{content:"";position:absolute;inset:2px 2px 0;z-index:0;background:linear-gradient(180deg,#141040f2,#0a0620fa);
+  clip-path:polygon(21px 0,calc(100% - 21px) 0,100% 21px,100% 100%,0 100%,0 21px);pointer-events:none}
+body.hud5 #buf{position:absolute;left:50%;top:-15px;transform:translateX(-50%);z-index:6;grid-column:auto;grid-row:auto;
+  flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:2px 18px;min-height:28px;max-width:min(420px,82%);
+  border:1px solid var(--cy);background:#0a0620f5;box-shadow:0 0 16px #38e8ff55,0 3px 0 #000a;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+body.hud5 #buf::before{font-size:11px;letter-spacing:1.5px}
+body.hud5 #buf b{font-size:20px;line-height:1.15}
+body.hud5 #buf:empty::after{font-size:13px;color:#8fa6cf}
+body.hud5 #words{grid-column:1;grid-row:1;padding:18px 18px 10px;z-index:2}
+body.hud5 .slot:first-child{border-left:0}
+body.hud5 .slot.off{opacity:.58;filter:saturate(.75)}
+
+/* Vivid Elemental Weakness Glow (×1.5) */
+body.hud5 .slot.super{background:linear-gradient(180deg,#fbbf2424 0%,#fbbf2408 65%,transparent);
+  box-shadow:inset 0 3px 0 #fbbf24,inset 0 0 24px #fbbf2422}
+body.hud5 .slot.super .dmg.super{display:inline-block;padding:1px 9px;background:#422006e6;border:1px solid #fbbf24;
+  color:#fef08a;text-shadow:0 0 8px #fbbf24aa;box-shadow:0 0 12px #fbbf2444}
+body.hud5 .slot.lock.super{box-shadow:inset 0 3px 0 #fde047,0 0 22px #fbbf2444}
+
+/* Upgraded Arcade Super Meter (#ultBtn) */
+body.hud5 .ult{height:42px;background:linear-gradient(180deg,#1c0d42f5,#0b0620fa);
+  box-shadow:inset 0 0 0 2px #ff3fd8aa,0 0 18px #ff3fd833}
+body.hud5 .ult .bar{height:15px;box-shadow:inset 0 0 0 1px #ff3fd8aa,inset 0 2px 6px #000}
+body.hud5 #ultBar{background:linear-gradient(90deg,#9333ea,#ff3fd8 65%,#ff9cf0);box-shadow:0 0 12px #ff3fd888}
+body.hud5 .ult.ready{box-shadow:inset 0 0 0 2px #ff9cf0,0 0 28px #ff3fd8aa}
+
+/* ---- 4. Shop & Shrine Polish ---- */
+#shopScr .bubble{top:6px;left:66%}
+.shopact .upc{background:linear-gradient(180deg,#5c3618,#3a200c);border:2px solid #c9a24a;color:#fef3c7;
+  box-shadow:inset 0 2px 0 #8f5b2d,inset 0 -3px 0 #231105,3px 3px 0 #0008}
+.shopact .upc:hover,.shopact .upc.lock{border-color:#fde047;background:linear-gradient(180deg,#74451f,#4a2a10);
+  box-shadow:inset 0 2px 0 #b0743b,0 0 16px #fbbf2466,3px 3px 0 #0008}
+#shopAct [data-a="leave"] .nm{font-size:0;display:inline-flex;align-items:center}
+#shopAct [data-a="leave"] .nm .pxi{font-size:18px}
+
+/* Shrine: Dim unaffordable/locked cards & demote Reset to subtle secondary danger link */
+body.hud5 #metaScr .metas .upc.poor,
+body.hud5 #metaScr .metas .upc.locked,
+body.hud5 #metaScr .metas .upc:disabled{opacity:.56;filter:saturate(.45);border-color:#35275e}
+body.hud5 #metaScr .metas .upc.poor .pr,
+body.hud5 #metaScr .metas .upc.locked .pr{color:#fca5a5}
+body.hud5 #metaScr #metaAct{justify-content:center;align-items:center;flex-wrap:wrap}
+body.hud5 #metaScr #metaAct .upc[data-a=exit]{flex:1 1 240px;max-width:340px}
+body.hud5 #metaScr #metaAct .upc.reset,body.hud5 #metaResetBtn{flex:0 1 auto;padding:5px 12px;gap:6px;
+  background:#16081888;border:1px dashed #9f123999;box-shadow:none;opacity:.72}
+body.hud5 #metaScr #metaAct .upc.reset .nm{font-size:12.5px;font-weight:600}
+body.hud5 #metaScr #metaAct .upc.reset .ds{font-size:11px;display:none}
+body.hud5 #metaScr #metaAct .upc.reset .w{font-size:13px;min-width:0;padding:1px 7px}
+body.hud5 #metaScr #metaAct .upc.reset:hover,body.hud5 #metaScr #metaAct .upc.reset.armed{opacity:1;border-style:solid}
+body.hud5 #metaScr #metaAct .upc.reset.armed .ds{display:block}
+
+/* ---- 5. Arcade 2-Column Results Screen (#resultScr) ---- */
+body.hud5 #resultScr .res-card{max-width:960px;padding:16px 22px 18px}
+.res-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.res-head-main{min-width:0}
+body.hud5 #resultScr .res-head .title{font-size:38px;line-height:1.05}
+body.hud5 #resultScr .res-head .sub{margin:4px 0 8px}
+.res-rank{flex:none;min-width:66px;height:66px;display:grid;place-items:center;font-family:var(--pxf);font-size:36px;font-weight:700;
+  color:#fde047;background:linear-gradient(180deg,#3b1d70,#180b36);border:2px solid #fbbf24;
+  box-shadow:0 0 20px #fbbf2466,4px 4px 0 #0009;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.res-rank:empty{display:none}
+.res-grid{display:grid;grid-template-columns:minmax(260px,.92fr) minmax(0,1.38fr);gap:16px;align-items:start;margin:6px 0 12px}
+.res-col{min-width:0}
+body.hud5 #resultScr .stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}
+body.hud5 #resultScr .stat{padding:8px 6px}
+body.hud5 #resultScr .stat b{font-size:23px}
+body.hud5 #resultScr .gain{margin:0}
+.res-tabs{display:flex;gap:6px;margin-bottom:8px;border-bottom:2px solid #3f3078;padding-bottom:6px}
+.res-tab{flex:1;padding:6px 12px;border:1px solid #4c3a92;background:#120a2e;color:#bfb5e6;font-size:13.5px;font-weight:600;
+  cursor:pointer;transition:border-color .12s,background .12s,color .12s;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.res-tab:hover{border-color:var(--cy);color:#fff}
+.res-tab.sel,.res-tab[aria-selected="true"]{border-color:var(--cy);background:linear-gradient(90deg,#1d3566ee,#4c1d95dd);
+  color:#fff;box-shadow:0 0 14px #38e8ff44}
+.res-pane{background:#0c0720cc;border:1px solid #3f3078;padding:10px 12px;min-height:176px;max-height:240px;overflow:auto}
+.res-pane[hidden]{display:none}
+body.hud5 #resultScr .res-pane h3{margin:0 0 6px;font-size:13.5px}
+body.hud5 #resultScr .key{width:34px;height:34px;font-size:14px}
+body.hud5 #resultScr .row2{position:static;margin:8px 0 0;padding:0;background:none}
+body.hud5 #resultScr .row2 .go{margin-top:0;font-size:16px;padding:9px 10px}
+
+/* ---- 6. Shared CSS Hook Contract (ux-feel-auditor) ---- */
+#arena.shake1{animation:shake1 .22s ease-out}
+#arena.shake2{animation:shake2 .28s ease-out}
+#arena.shake3{animation:shake3 .36s ease-out}
+@keyframes shake1{0%,100%{transform:none}25%{transform:translate(-4px,2px)}55%{transform:translate(4px,-2px)}80%{transform:translate(-2px,1px)}}
+@keyframes shake2{0%,100%{transform:none}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}65%{transform:translate(-6px,3px)}85%{transform:translate(4px,-2px)}}
+@keyframes shake3{0%,100%{transform:none}15%{transform:translate(-15px,7px) rotate(-.6deg)}35%{transform:translate(14px,-8px) rotate(.6deg)}55%{transform:translate(-10px,5px) rotate(-.3deg)}78%{transform:translate(6px,-3px)}}
+
+#arena::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .25s,box-shadow .25s}
+#arena.fever1::after{opacity:1;box-shadow:inset 0 0 55px #38e8ff44}
+#arena.fever2::after{opacity:1;box-shadow:inset 0 0 80px #ff3fd866,inset 0 0 36px #38e8ff55;animation:feverPulse 1.1s ease-in-out infinite}
+#arena.low-hp::after{opacity:1;box-shadow:inset 0 0 95px #ef444477;animation:lowHpPulse .95s ease-in-out infinite}
+#arena.low-hp.fever2::after{box-shadow:inset 0 0 95px #ef444477,inset 0 0 42px #ff3fd855}
+@keyframes feverPulse{0%,100%{opacity:.78}50%{opacity:1}}
+@keyframes lowHpPulse{0%,100%{opacity:.55}50%{opacity:1}}
+
+.slot.err{animation:errShake .22s;box-shadow:inset 0 0 0 2px #ff2d55,0 0 18px #ff2d5577!important}
+.slot.err .w .next,#defBox.err .w .next{color:#ff5d7a;box-shadow:inset 0 -3px 0 #ff2d55}
+#defBox.err{animation:defErrShake .22s;filter:drop-shadow(0 0 14px #ff2d55)}
+@keyframes defErrShake{25%{transform:translateX(calc(-50% - 7px))}75%{transform:translateX(calc(-50% + 7px))}}
+
+.w .done:last-of-type{animation:glyphPop .14s ease-out}
+@keyframes glyphPop{0%{color:#fff;text-shadow:0 0 14px #5dff8f,0 0 6px #fff}100%{color:#5dff8f}}
+
+.scr-enter{animation:scrEnter .18s cubic-bezier(.16,.84,.32,1) both}
+@keyframes scrEnter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+
+/* ---- 7. Responsive Overrides for Phase 5 ---- */
+@media (max-width:760px){
+  #startScr{padding:10px 14px 12px}
+  #startScr .ts-stats{margin-right:70px;max-width:calc(100% - 76px);justify-self:start}
+  #startScr .ts-main{width:100%;max-width:none}
+  #startScr .ts-bar{max-width:none;width:100%}
+  #startBtn,#continueBtn{font-size:17px;padding:7px 12px}
+}
+@media (max-width:700px){
+  body.hud5 #hud{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;padding:34px 8px 10px;gap:6px}
+  body.hud5 .port{display:block;--box:38}
+  body.hud5 #arena{--hudH:96px}
+  body.hud5 #defBox,body.hud5 #arena.hasMech #defBox{top:auto;bottom:10px}
+  body.hud5 #console{margin:-8px 8px 0}
+  body.hud5 #buf{position:relative;left:auto;top:auto;transform:none;max-width:none;border:0;border-bottom:1px solid #38e8ff44;
+    background:none;box-shadow:none;clip-path:none;justify-content:flex-start;padding:5px 80px 3px 16px;min-height:26px}
+  body.hud5 #words{padding:4px 4px 6px}
+  .res-grid{grid-template-columns:1fr;gap:10px}
+  .res-pane{max-height:none;min-height:110px}
+  body.hud5 #resultScr .res-head .title{font-size:28px}
+  .res-rank{min-width:50px;height:50px;font-size:26px}
+  body.hud5 #resultScr .row2{flex-wrap:wrap;gap:8px}
+  body.hud5 #resultScr .row2 .go{flex:1 1 42%;font-size:14px;padding:9px 8px}
+}
+@media (min-width:701px) and (max-height:520px){
+  body.hud5 #hud{padding:28px 10px 8px;gap:8px}
+  body.hud5 #arena{--hudH:82px}
+  body.hud5 #defBox,body.hud5 #arena.hasMech #defBox{top:auto;bottom:8px}
+  body.hud5 #console{margin:-8px 10px 0}
+  body.hud5 #buf{top:-12px;min-height:22px;padding:1px 12px}
+  body.hud5 #buf b{font-size:16px}
+  body.hud5 #words{padding:12px 10px 4px}
+  #startScr{padding:6px 14px 8px}
+  #startScr .ts-main{width:min(360px,48vw)}
+  #startScr .ts-bar{max-width:48vw}
+}
+
+/* ==================== Phase 6: Final Polish (Hero Pose · Intro Pop-in · Keycaps · PvP HUD) ==================== */
+
+/* ---- 1. Hero Victory/Defeat Pose Showcase on #resultScr ---- */
+.res-showcase{flex:none;display:flex;align-items:center;gap:10px}
+.res-pose{display:block;height:74px;width:auto;max-width:112px;object-fit:contain;image-rendering:pixelated;padding:4px 8px;
+  background:radial-gradient(circle at 50% 62%,#352472cc 0%,#0c0720ee 78%);
+  border:2px solid var(--cy,#38e8ff);box-shadow:0 0 18px #38e8ff44,3px 3px 0 #0009;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.res-pose[hidden]{display:none}
+body.hud5 #resultScr.win .res-pose{border-color:#fbbf24;box-shadow:0 0 20px #fbbf2455,3px 3px 0 #0009}
+body.hud5 #resultScr.lose .res-pose{border-color:#ff2d55;filter:saturate(.8);box-shadow:0 0 18px #ff2d5544,3px 3px 0 #0009}
+
+/* ---- 2. Fight-Start Pop-in & Arena Intro ---- */
+.slot.pop-in{animation:slotPopIn .24s cubic-bezier(.16,.9,.28,1.08) both}
+.slot.pop-in:nth-child(1){animation-delay:0ms}
+.slot.pop-in:nth-child(2){animation-delay:70ms}
+.slot.pop-in:nth-child(3){animation-delay:140ms}
+@keyframes slotPopIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+#arena.fight-intro::after{opacity:1;box-shadow:inset 0 0 70px #38e8ff44}
+
+/* ---- 3. Keyboard-First Keycap Pills & Title Hotkey Hint ---- */
+body.hud5 #resultScr .row2 .go{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap}
+body.hud5 #resultScr .row2 .go .w,.fb-banner .w,#metaAdaptBtn .w{
+  display:inline-block;background:#080416e8;border:1px solid #38e8ff88;padding:1px 8px;
+  font-family:Kanit,sans-serif;font-size:13px;font-weight:700;line-height:1.25;color:#f3e8ff;
+  box-shadow:inset 0 -2px 0 #3b2a77;white-space:nowrap}
+body.hud5 #resultScr .row2 .go.lock{border-color:#fde047;box-shadow:0 0 22px #fbbf2477,4px 4px 0 #0008;transform:translateY(-2px)}
+body.hud5 #resultScr .row2 .go.lock .w{border-color:#fde047;color:#fef08a}
+body.hud5 #resultScr .row2 .go.off{opacity:.38}
+.ts-bar .ts-k{font-family:var(--pxf);font-size:10px;padding:1px 6px;margin:0 4px 0 3px;color:#8fa6cf;
+  background:#070414cc;border:1px solid #4c3a92;border-radius:0;box-shadow:none;letter-spacing:.5px}
+body.is-touch .ts-k{display:none}
+
+/* ---- 4. PvP Pressure HUD (#pvOppUlt & #pvIncoming) ---- */
+.pv-ult{display:flex;align-items:center;gap:6px;margin-top:2px;flex-direction:row-reverse}
+.pv-ult[hidden]{display:none}
+.pv-ult .lbl{font-family:var(--pxf);font-size:11px;letter-spacing:1px;color:#ff85c0;text-shadow:0 0 6px #ff3fd8}
+.pv-ult .bar{flex:0 1 64%;height:9px;background:#0a0620cc;box-shadow:inset 0 0 0 1px #ff3fd866;
+  clip-path:polygon(8px 0,100% 0,100% 100%,0 100%)}
+#pvOppUltFill{display:block;height:100%;width:0%;margin-left:auto;background:linear-gradient(270deg,#ff3fd8,#a855f7);
+  box-shadow:0 0 8px #ff3fd888;transition:width .2s}
+.pv-inc{position:absolute;right:16px;top:calc(var(--hudH,120px) + 12px);z-index:14;padding:4px 14px;
+  font-family:var(--pxf);font-size:14px;font-weight:700;letter-spacing:1px;color:#fef08a;
+  background:linear-gradient(90deg,#4c0519ee,#7f1d1dee);border:1px solid #ff2d55;
+  box-shadow:0 0 18px #ff2d5588,3px 3px 0 #0008;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  pointer-events:none;animation:pvIncPulse .7s ease-in-out infinite}
+.pv-inc[hidden]{display:none}
+@keyframes pvIncPulse{0%,100%{transform:scale(1);box-shadow:0 0 16px #ff2d5588,3px 3px 0 #0008}50%{transform:scale(1.04);box-shadow:0 0 26px #ff2d55cc,3px 3px 0 #0008}}
+
+@media (max-width:700px){
+  .res-pose{height:54px;max-width:80px;padding:3px 5px}
+  .pv-ult .bar{height:7px}
+  .pv-inc{right:8px;font-size:12px;padding:3px 10px}
+}
+
+
 

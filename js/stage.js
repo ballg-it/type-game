@@ -20,7 +20,17 @@ function anim(el, cls, ms) {
   clearTimeout(el['_t' + cls]); el['_t' + cls] = setTimeout(() => el.classList.remove(cls), ms);
 }
 function hitstop(ms) { S.freeze = Math.max(S.freeze, ms); }
-function shake() { anim(arena, 'shake', 300); }
+let shakeT;
+function shake(lvl = 1) {
+  const n = Math.max(1, Math.min(3, lvl | 0));
+  const cls = 'shake' + n;
+  const ms = n >= 3 ? 420 : n === 2 ? 360 : 300;
+  arena.classList.remove('shake', 'shake1', 'shake2', 'shake3');
+  void arena.offsetWidth;
+  arena.classList.add(cls);
+  clearTimeout(shakeT);
+  shakeT = setTimeout(() => arena.classList.remove(cls), ms);
+}
 function flash(kind) { anim($('#flash'), kind, 420); }
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
@@ -215,11 +225,24 @@ function drawEnemyArt(O, x2, enraged) {
   const y0 = Math.max(0, 360 - ah / k), foot = GROUND * 2;
   const h = Math.min(F.h, foot - y0 - 6), w = h * im.naturalWidth / im.naturalHeight;
   const ease = (t, a, b) => { const q = Math.min(1, Math.max(0, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
-  let dx = 0, dy = 0, sy = 1 + .012 * Math.sin(gclock * 2.6), rot = 0, alpha = 1, flash = 0, glow = enraged ? '#e879f9' : null;
+  let dx = 0, dy = 0, sx = 1, sy = 1 + .012 * Math.sin(gclock * 2.6), rot = 0, alpha = 1, flash = 0, glow = enraged ? '#e879f9' : null, glowBlur = 10 + 4 * Math.sin(gclock * 8);
   if (F.float) dy = -5 + 3 * Math.sin(gclock * 2.1);
-  if (O.st === 'charge') { dx = Math.round(Math.sin(gclock * 60)); glow = '#f43f5e'; }
+  if (O.st === 'charge') {
+    const cp = (typeof S !== 'undefined' && S && S.enemy && S.enemy.chargeMax > 0) ? Math.min(1, S.enemy.charge / S.enemy.chargeMax) : 0.5;
+    const rem = (typeof S !== 'undefined' && S && S.enemy) ? S.enemy.chargeMax - S.enemy.charge : 9;
+    const inGold = typeof counterWin === 'function' && S && S.def && rem <= counterWin();
+    dx = Math.round(Math.sin(gclock * (55 + cp * 35)) * (1 + cp * 2.6));
+    glow = inGold ? '#fbbf24' : '#f43f5e';
+    glowBlur = 10 + cp * 14 + (inGold ? 6 : 0);
+  }
   if (O.st === 'attack') { dx = -22 * (ease(O.t, .07, .2) - ease(O.t, .36, .52)); sy = 1; }
-  if (O.st === 'hurt') flash = Math.max(0, 1 - O.t / .14);
+  if (O.st === 'hurt') {
+    flash = Math.max(0, 1 - O.t / .14);
+    const hr = Math.max(0, 1 - O.t / .22);
+    rot = hr * 0.14;
+    sx = 1 - hr * 0.08;
+    sy = 1 + hr * 0.06;
+  }
   if (O.st === 'ko') { const q = Math.min(1, O.t / .5); rot = EASE.out(q) * 1.3; alpha = 1 - q * .4; flash = Math.max(0, 1 - O.t / .12); glow = null; }
   if (O.st !== 'ko') {
     const rx = Math.max(36, F.float ? w * 0.34 : w * 0.52);
@@ -236,14 +259,56 @@ function drawEnemyArt(O, x2, enraged) {
   }
   sctx.save();
   sctx.translate(Math.round(x2 + dx), foot);
-  if (rot) sctx.rotate(rot);   // KO: fall backwards around the feet (to the right)
+  if (rot) sctx.rotate(rot);   // hurt recoil / KO fall backwards around the feet
+  if (sx !== 1 || sy !== 1) sctx.scale(sx, sy);
   sctx.globalAlpha = alpha;
-  if (glow) { sctx.shadowColor = glow; sctx.shadowBlur = 10 + 4 * Math.sin(gclock * 8); }
+  if (glow) { sctx.shadowColor = glow; sctx.shadowBlur = glowBlur; }
   sctx.imageSmoothingEnabled = O.id !== 'overlord' && Math.abs(h - F.h) > .5;
-  const hh = h * sy;
-  sctx.drawImage(src, Math.round(-w * F.cx), Math.round(dy - hh + 1), Math.round(w), Math.round(hh));
+  sctx.drawImage(src, Math.round(-w * F.cx), Math.round(dy - h + 1), Math.round(w), Math.round(h));
   sctx.restore();
   sctx.imageSmoothingEnabled = false;
+}
+function drawEnemyHeroArt(O, x2) {
+  const hs = heroArtSet(O.id);
+  let a = hs.anim[O.st] || hs.anim.idle, t = O.t;
+  if (O.st === 'ult') a = hs.anim.charge;
+  if (a.len && t > a.loop) t = a.loop + (t - a.loop) % (a.len - a.loop);
+  let fn = a.keys[0][1];
+  for (const [kt, kf] of a.keys) if (t >= kt && hs.art[kf] && hs.art[kf].naturalWidth) fn = kf;
+  let im = hs.art[fn];
+  if (!im || !im.naturalWidth) im = hs.art['idle-1'];
+  if (!im || !im.naturalWidth) return;
+  const aw = arena.clientWidth || 640, ah = arena.clientHeight || 360, cover = aw / ah >= 1.5;
+  const k = cover ? Math.max(aw / 640, ah / 360) : Math.min(aw / 640, ah / 360);
+  const y0 = Math.max(0, 360 - ah / k), foot = GROUND * 2;
+  const ch = Math.min(hs.fit.h, foot - y0 - 8);
+  const h = ch / (hs.fit.foot - hs.fit.head), w = h * im.naturalWidth / im.naturalHeight;
+  const ease = (tt, a0, b0) => { const q = Math.min(1, Math.max(0, (tt - a0) / (b0 - a0))); return q * q * (3 - 2 * q); };
+  let dx = 0, rot = 0, alpha = 1, flash = 0, glow = null, glowBlur = 10;
+  if (O.st === 'attack') dx = -16 * (ease(O.t, .07, .2) - ease(O.t, .36, .52));
+  if (O.st === 'charge') { dx = Math.round(Math.sin(gclock * 65) * 2); glow = '#f43f5e'; glowBlur = 14; }
+  if (O.st === 'ult') { glow = hs.glow; glowBlur = 12 + 3 * Math.sin(gclock * 10); }
+  if (O.st === 'hurt') { flash = Math.max(0, 1 - O.t / .14); rot = Math.max(0, 1 - O.t / .22) * 0.12; }
+  if (O.st === 'ko') { const q = Math.min(1, O.t / .5); rot = EASE.out(q) * 1.25; alpha = 1 - q * .4; }
+  if (O.st !== 'ko') drawGroundShadow(x2 + dx, foot + 1, Math.max(44, w * 0.27), 0, hs.shadow);
+  let src = im;
+  if (flash > 0) {
+    tintCv = tintCv || document.createElement('canvas');
+    tintCv.width = im.naturalWidth; tintCv.height = im.naturalHeight;
+    const tc = tintCv.getContext('2d'); tc.drawImage(im, 0, 0);
+    tc.globalCompositeOperation = 'source-atop'; tc.fillStyle = `rgba(255,255,255,${(flash * .75).toFixed(2)})`;
+    tc.fillRect(0, 0, tintCv.width, tintCv.height); tc.globalCompositeOperation = 'source-over';
+    src = tintCv;
+  }
+  sctx.save();
+  sctx.translate(Math.round(x2 + dx), foot + 2);
+  if (rot) sctx.rotate(rot);
+  sctx.scale(-1, 1);
+  sctx.globalAlpha = alpha;
+  if (glow) { sctx.shadowColor = glow; sctx.shadowBlur = glowBlur; }
+  sctx.imageSmoothingEnabled = false;
+  sctx.drawImage(src, Math.round(-w * hs.fit.cx), Math.round(-h * hs.fit.foot), Math.round(w), Math.round(h));
+  sctx.restore();
 }
 /* Move effects from pixelfx (vendor/pixelfx.js, MIT, github.com/patch-gg/pixelfx). They paint a 214×120
    layer = the stage at 1/3 scale, where Airin (~39 px) matches pixelfx's stock 38 px hero, then the layer is
@@ -597,23 +662,26 @@ function drawStageBackdrop(bg, A) {
     sctx.globalCompositeOperation = 'lighter';
   }
 
-  // Floating ambient particles (element-aware / enraged-reactive / dawn-golden)
+  // Floating ambient particles (element-aware / enraged-reactive / combo-fever / dawn-golden)
+  const combo = (typeof S !== 'undefined' && S && S.running) ? S.combo : 0;
+  const fever = combo >= 20 ? 2 : combo >= 10 ? 1 : 0;
   const pCols = mood === 'dawn' ? ['#fef08a', '#fbbf24', '#fb923c']
     : mood === 'eclipse' ? ['#fbbf24', '#f43f5e', '#c084fc']
+    : fever >= 2 ? ['#fde047', '#38bdf8', '#f472b6', '#ffffff']
     : enraged ? ['#f43f5e', '#e879f9', '#fde047']
     : bg.boss ? ['#e879f9', '#f472b6', '#fbbf24']
     : elem === 'fire' ? ['#fb923c', '#f43f5e', '#fde047']
     : elem === 'water' ? ['#67e8f9', '#38bdf8', '#e0f2fe']
     : ['#c084fc', '#f472b6', '#67e8f9'];
-  const count = bg.boss || enraged || mood === 'dawn' ? 22 : 16;
+  const count = (bg.boss || enraged || mood === 'dawn' ? 22 : 16) + fever * 8;
   for (let i = 0; i < count; i++) {
     const seed = i * 97.31;
-    const life = (gclock * (0.12 + (i % 4) * 0.04) * (enraged ? 1.7 : 1) + (seed % 1)) % 1;
+    const life = (gclock * (0.12 + (i % 4) * 0.04) * (enraged ? 1.7 : 1) * (1 + fever * 0.35) + (seed % 1)) % 1;
     const px = ((i * 41 + Math.sin(gclock * 0.9 + seed) * 18 + gclock * (elem === 'wind' ? 12 : 4)) % 640 + 640) % 640;
     const py = 310 - life * (310 - y0 + 20) + Math.cos(gclock * 1.4 + seed) * 4;
     if (py < y0 - 4 || py > 356) continue;
-    const alpha = Math.sin(life * Math.PI) * (enraged ? 0.85 : 0.65);
-    const sz = i % 5 === 0 ? 3 : 2;
+    const alpha = Math.sin(life * Math.PI) * (enraged || fever ? 0.9 : 0.65);
+    const sz = (i % 5 === 0 || fever >= 2 && i % 3 === 0) ? 3 : 2;
     sctx.globalAlpha = alpha;
     sctx.fillStyle = pCols[i % pCols.length];
     sctx.fillRect(Math.round(px), Math.round(py), sz, sz);
@@ -636,23 +704,26 @@ function drawStage() {
   const hideP = !!(typeof ST !== 'undefined' && ST && ST.hideP);
   const hideE = !!(typeof ST !== 'undefined' && ST && ST.hideE);
   const art = hs.on && (A.id === 'airin' || A.id === 'phimphon');   // painted keyframes replace hero's pixel sprite
-  const eart = !!enemyArt(O);   // painted enemy still replaces its pixel sprite
+  const eHero = (O.id === 'airin' || O.id === 'phimphon') && heroArtSet(O.id).on;
+  const eart = !eHero && !!enemyArt(O);   // painted enemy still replaces its pixel sprite
   const bg = stageBgImg();
   sctx.imageSmoothingEnabled = false;
   if (bg) drawStageBackdrop(bg, A);
   else { sctx.setTransform(2, 0, 0, 2, 0, 0); sctx.drawImage(BG, 0, 0); }
-  const RA = (art || hideP) ? null : renderFig(A), RO = (eart || hideE) ? null : renderFig(O);
+  const RA = (art || hideP) ? null : renderFig(A), RO = (eart || eHero || hideE) ? null : renderFig(O);
   if (RO && S && S.enraged && O.st !== 'charge' && O.st !== 'ko') { const g = Math.floor(gclock * FPS) % 2 ? '#e879f9' : '#a855f7'; RO.px.outline(g); RO.px.outline(g + '66'); }
-  const xA = (art || !RA) ? A.x - knock(A) : A.x + RA.pose.travel * 50 - knock(A), xO = (eart || !RO) ? O.x + knock(O) : O.x - RO.pose.travel * 50 + knock(O);
+  const introSlide = (typeof S !== 'undefined' && S && S.introT > 0 && phase === 'fight') ? Math.pow(Math.min(1, S.introT / 0.7), 2) * 64 : 0;
+  const xA = ((art || !RA) ? A.x - knock(A) : A.x + RA.pose.travel * 50 - knock(A)) - introSlide;
+  const xO = ((eart || eHero || !RO) ? O.x + knock(O) : O.x - RO.pose.travel * 50 + knock(O)) + introSlide;
   // เงาใต้เท้าสำหรับสไปรต์โค้ด (ตัวละครภาพวาดมี drawGroundShadow ตามตำแหน่งเท้าจริงแล้ว)
   if (bg) {
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     const footY = GROUND * 2;
     if (!art && !hideP) drawGroundShadow(xA * 2, footY + 1, 34, 0, hs.shadow);
-    if (!eart && !hideE) drawGroundShadow(xO * 2, footY + 1, 38, 0, S && S.enraged ? 'rgba(244,63,94,0.22)' : 'rgba(232,121,249,0.14)');
+    if (!eart && !eHero && !hideE) drawGroundShadow(xO * 2, footY + 1, 38, 0, S && S.enraged ? 'rgba(244,63,94,0.22)' : 'rgba(232,121,249,0.14)');
   }
   sctx.setTransform(2, 0, 0, 2, 0, 0);
-  if (!bg) for (const [x, useArt, hid] of [[xA, art, hideP], [xO, eart, hideE]]) if (!useArt && !hid) { sctx.fillStyle = '#140b30'; sctx.fillRect(Math.round(x) - 12, GROUND - 1, 26, 1); sctx.fillRect(Math.round(x) - 8, GROUND, 18, 1); }
+  if (!bg) for (const [x, useArt, hid] of [[xA, art, hideP], [xO, eart || eHero, hideE]]) if (!useArt && !hid) { sctx.fillStyle = '#140b30'; sctx.fillRect(Math.round(x) - 12, GROUND - 1, 26, 1); sctx.fillRect(Math.round(x) - 8, GROUND, 18, 1); }
   // ฝุ่นตอนพุ่ง
   const dust = (x, f, dir) => {
     if (f.st !== 'attack' || f.t < .13 || f.t > .45) return;
@@ -688,7 +759,8 @@ function drawStage() {
   // ตัวละครที่ความละเอียดเต็ม (640×360)
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!hideE) {
-    if (eart) drawEnemyArt(O, xO * 2, S && S.enraged && O.st !== 'charge');
+    if (eHero) drawEnemyHeroArt(O, xO * 2);
+    else if (eart) drawEnemyArt(O, xO * 2, S && S.enraged && O.st !== 'charge');
     else if (RO) blitSprite(RO.px, xO * 2, true, O.st === 'ko' ? O.t : 0);
     if (O.id === 'overlord' && O.st !== 'ko') {
       for (let i = 0; i < 6; i++) {
