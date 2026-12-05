@@ -939,9 +939,9 @@ const HEROES = {
     mod: {}
   },
   phimphon: {
-    id: 'phimphon', name: 'พิมพ์พร', speaker: '☀️ พิมพ์พร', accent: '#fbbf24',
+    id: 'phimphon', name: 'โซล่า', speaker: '☀️ โซล่า', accent: '#fbbf24',
     titleArt: 'art/title-phimphon.png?v=20261205', portrait: 'art/portraits/phimphon.png',
-    perk: '☀️ พิมพ์พร · คำแรง (🔥) +25% · เกจอัลติไว +20%',
+    perk: '☀️ โซล่า · คำแรง (🔥) +25% · เกจอัลติไว +20%',
     ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4', ultTag: '✦ SOLAR OVERLOAD ✦',
     ultTitleAt: 1.9, ultImpactAt: 7.05,
     ultNames: ['สุริยันถล่มเมือง', 'ดวงอาทิตย์เทียมโอเวอร์โหลด', 'มหาอัคคีสุริยะ'],
