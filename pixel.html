@@ -70,12 +70,12 @@ h2 .rl{font-size:14px;color:var(--muted);font-weight:400}
   <div class="show">
     <canvas id="show" width="200" height="148"></canvas>
     <div class="showtxt">
-      <p>ตัดจาก character sheet ลบพื้นหลัง ย่อลงตารางพิกเซล (ตัวสูง 113px เท่าตัวละครอื่น) ลดเหลือ 40 สี และเปลี่ยนเส้นเรืองฟ้ารอบตัวเป็นเส้นขอบเข้ม ไฟล์อยู่ใน <code>art/airin/</code></p>
-      <div class="faces"><img src="art/airin/face0.png" alt="ปกติ"><img src="art/airin/face1.png" alt="จริงจัง"><img src="art/airin/face2.png" alt="โกรธ"></div>
-      <p class="spec">ซ้าย: ด้านหน้า + คีย์บอท · ขวา: ด้านหลัง · หน้าแสดงอารมณ์สำหรับบทสนทนา</p>
+      <p>ตัดจากชุดท่าพิกเซล ลบพื้นหลัง และจัดเฟรมลงตารางพิกเซลสำหรับฉากต่อสู้ ไฟล์อยู่ใน <code>art/poses/</code> และภาพหน้าใน <code>art/portraits/</code></p>
+      <div class="faces"><img src="art/portraits/airin.png" alt="ไอริน"><img src="art/portraits/phimphon.png" alt="โซล่า"></div>
+      <p class="spec">ซ้าย: ท่ายืนไอริน · ขวา: ท่าชนะไอริน · ภาพหน้าตัวละครสำหรับ HUD และบทสนทนา</p>
     </div>
   </div>
-  <h2>ท่าของไอริน <span class="rl">18 ท่า จากชีตพื้นเขียว · ใช้ในฉากต่อสู้ด้านบนแล้ว</span></h2>
+  <h2>ท่าของไอริน <span class="rl">12 ท่าหลักจาก art/poses/ · ใช้ในฉากต่อสู้ด้านบนแล้ว</span></h2>
   <div class="poses" id="poses"></div>
 
   <h2>ตัวละคร</h2>
@@ -154,19 +154,20 @@ function drawSprite(ctx, px, x2, flip) {
   else ctx.drawImage(cv, left, top);
 }
 /* ---- ไอรินแบบภาพที่เจน (สไตล์อนิเมะ) แทนตัววาดด้วยโค้ดในฉากต่อสู้ ---- */
-// ดัชนีท่าจาก art/airin/poses (ตัดจาก poses-sheet-source.jpg เรียงแถวบน→ล่าง ซ้าย→ขวา)
-const AP = { idle: 0, idle2: 6, windup: 2, slash: 4, block: 5, hurt: 7, hurtBig: 8, charge: 11, crouch: 9, iai: 12, winA: 16, winB: 17 };
+// ท่าหลักจาก art/poses/airin-*.png
+const POSE_FILES = [
+  'idle-1', 'idle-2', 'attack-1', 'attack-2', 'attack-3', 'block-1',
+  'hurt-1', 'hurt-2', 'charge-1', 'ult-1', 'ult-3', 'win-1', 'win-5'
+];
+const AP = { idle: 0, idle2: 1, windup: 2, slash: 4, block: 5, hurt: 6, hurtBig: 7, charge: 8, crouch: 9, iai: 10, winA: 11, winB: 12 };
 const AIMG = { frames: null, white: [], drone: null };
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-// [w, h, fx, fy] ต่อท่า (จาก frames.json — ฝังไว้เพราะเปิดไฟล์ตรงๆ แบบ file:// ใช้ fetch ไม่ได้)
-const AFR = [[123,125,45,124],[98,125,53,124],[101,124,52,122],[113,132,6,131],[150,100,50,99],[90,136,44,135],[89,141,44,140],[109,132,75,131],[143,131,87,130],[125,97,61,96],[95,122,47,121],[126,128,69,127],[103,115,51,114],[134,117,31,116],[157,123,91,122],[85,137,46,136],[87,139,40,138],[68,139,33,138]];
-Promise.all(AFR.map(([w, h, fx, fy], i) => loadImg(`art/airin/poses/pose${String(i).padStart(2, '0')}.png`).then(img => ({ w, h, fx, fy, img }))))
+Promise.all(POSE_FILES.map(name => loadImg(`art/poses/airin-${name}.png`).then(img => ({ w: img.naturalWidth, h: img.naturalHeight, fx: img.naturalWidth >> 1, fy: img.naturalHeight - 1, img }))))
   .then(fr => {
     AIMG.frames = fr;
     // ภาพขาวล้วน ไว้แฟลชตอนโดนตี
     AIMG.white = fr.map(f => { const c = document.createElement('canvas'); c.width = f.w; c.height = f.h; const x = c.getContext('2d'); x.drawImage(f.img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, f.w, f.h); return c; });
   }).catch(e => console.warn('โหลดท่าไอรินไม่ได้ ใช้ตัววาดด้วยโค้ดแทน', e));
-loadImg('art/airin/drone.png').then(i => AIMG.drone = i).catch(() => {});
 // เลือกท่าตามสถานะ: [ดัชนีท่า, เวลาที่เข้าท่านี้ (ไว้ทำเด้งตอนเปลี่ยนท่า)]
 function airinPose(st, tin, gt) {
   switch (st) {
@@ -183,7 +184,7 @@ function airinPose(st, tin, gt) {
 (() => {
   const used = {}; Object.entries(AP).forEach(([k, i]) => (used[i] = used[i] || []).push(k));
   const TH = { idle: 'ยืน', idle2: 'ยืน 2', windup: 'ง้าง', slash: 'ฟัน', block: 'กัน', hurt: 'โดนตี', hurtBig: 'โดนแรง', charge: 'ชาร์จ', crouch: 'ย่อ', iai: 'ไม้ตาย', winA: 'ชนะ', winB: 'ชนะ 2' };
-  document.getElementById('poses').innerHTML = AFR.map((_, i) => `<figure class="${used[i] ? 'use' : ''}"><img src="art/airin/poses/pose${String(i).padStart(2, '0')}.png" alt="ท่า ${i}"><figcaption>#${i}${used[i] ? ' · ' + used[i].map(k => TH[k]).join(', ') : ''}</figcaption></figure>`).join('');
+  document.getElementById('poses').innerHTML = POSE_FILES.map((name, i) => `<figure class="${used[i] ? 'use' : ''}"><img src="art/poses/airin-${name}.png" alt="ท่า ${name}"><figcaption>${name}${used[i] ? ' · ' + used[i].map(k => TH[k]).join(', ') : ''}</figcaption></figure>`).join('');
 })();
 function drawAirinImg(ctx, st, tin, gt, x2, y2) {
   const [k, t0] = airinPose(st, tin, gt), f = AIMG.frames[k];
@@ -339,12 +340,13 @@ function drawShowBG() {
 }
 const showCv = document.getElementById('show'), showCtx = showCv.getContext('2d'), SHOWBG = drawShowBG();
 // สไปรต์จากภาพที่เจน (PNG พื้นใส) วางบนพื้นที่ y=138
-Promise.all(['art/airin/front.png', 'art/airin/back.png', 'art/airin/drone.png'].map(loadImg)).then(([front, back, drone]) => {
+Promise.all(['art/poses/airin-idle-1.png', 'art/poses/airin-win-5.png'].map(loadImg)).then(([idleImg, winImg]) => {
+  showCtx.imageSmoothingEnabled = false;
   showCtx.drawImage(SHOWBG, 0, 0); showCtx.drawImage(SHOWBG, 40, 0);
-  showCtx.drawImage(front, 62 - (front.width >> 1), 140 - front.height);
-  showCtx.drawImage(drone, 14, 34);
-  showCtx.drawImage(back, 148 - (back.width >> 1), 140 - back.height);
-});
+  const drawFit = (im, cx) => { const s = Math.min(1, 128 / im.naturalHeight), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s); showCtx.drawImage(im, cx - (w >> 1), 140 - h, w, h); };
+  drawFit(idleImg, 60);
+  drawFit(winImg, 144);
+}).catch(() => {});
 
 /* palette swatches */
 ['#120a24', '#2d1b69', '#4c35b5', '#8b6cf0', '#eeeaf8', '#b9b2da', '#1c1730', '#f6d1bc', '#38bdf8', '#c084fc', '#dc2626', '#991b1b', '#5b1220', '#f59e0b', '#fde047', '#e4e4e7', '#4c1d95', '#f0abfc', '#67e8f9', '#6d4bd6', '#2b1d55']

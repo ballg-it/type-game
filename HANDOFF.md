@@ -1,6 +1,27 @@
-# HANDOFF — Type Game (สถานะ ณ 2026-12-03 — branch `claude/amazing-gauss-d6gnkk`)
+# HANDOFF — Type Game (อัปเดตสถานะล่าสุด ณ v1.5.0 — 2026-12-06)
 
-## ⚡ สถานะล่าสุด (อ่านก่อน)
+## 🚀 Current State (v1.5.0 — อ่านส่วนนี้ก่อน)
+> **หมายเหตุ:** เนื้อหาด้านล่างส่วน "สถานะล่าสุด (2026-12-03)" เป็นบันทึกประวัติสมัยโค้ดยังรวมอยู่ใน `index.html` ไฟล์เดียว — สำหรับสถานะปัจจุบันของโปรเจกต์ให้ยึดส่วนนี้และ `CHANGELOG.md` เป็นหลัก
+
+- **เวอร์ชันปัจจุบัน:** `v1.5.0` (ดูรายละเอียดครบใน `CHANGELOG.md` และ `js/patchnotes.js`) · ออนไลน์ที่ https://ballg-it.github.io/type-game/
+- **โครงสร้างไฟล์แบบแยกโมดูล (Zero-build, ไม่ต้อง build step):**
+  - `index.html` — HTML shell + modals (`#settingsModal`, `#packModal`, `#patchModal`, ฯลฯ)
+  - `css/style.css` — สไตล์ทั้งหมด (Title, HUD v5, ร้านเหมียวมิ, มือถือ, Reduced Motion)
+  - `js/audio.js` — SFX (บัสเสียงกันคลิป + BGM ducking) และเพลงสังเคราะห์สด Web Audio 5 ธีม (รวม Overlord BGM)
+  - `js/stage.js` — แคนวาสฉากต่อสู้, แอนิเมชันไอริน/โซล่า/ศัตรู, `pixelfx` สองเลเยอร์หน้า/หลัง, วงแหวนจับจังหวะสวนกลับ, แคนวาสเหมียวมิ
+  - `js/pvp.js` — ดวล PvP ออนไลน์ผ่าน PeerJS พร้อม Sabotage (Trap/Stealth), Clash Word ทุก 25 วิ, คะแนนซีรีส์, และรีเซ็ตสกิลฮีโร่ให้แฟร์
+  - `js/patchnotes.js` — ข้อมูล `GAME_VERSION` และ `PATCH_NOTES` สำหรับหน้าต่าง Patch Notes
+  - `js/game.js` — เกมลูปหลัก, ระบบต่อสู้, บอส, เนื้อเรื่อง 4 องก์, แผนที่, ร้านค้า, เซฟ, ศาลเจ้า, ตั้งค่า, กฎพิเศษ, ชุดคำเอง, และโหมดฝึกซ้อม
+  - `words.js` / `sprites.js` / `icons.js` — คลังคำ (1,342 TH / 1,238 EN + คำกัน 14 คำ/ภาษา), สไปรต์สำรอง, ไอคอนพิกเซล 12×12
+- **ฟีเจอร์สำคัญที่เพิ่มใน v1.3.0 – v1.5.0:**
+  - **v1.3.0 (2026-12-04):** เนื้อเรื่อง 4 องก์ + โรงละครเนื้อเรื่อง (เปิดใช้งานจริงแล้ว — `docs/cutscenes-stash.js` เป็นไฟล์เก่าที่ไม่ได้โหลด), บอสสุดท้าย **จักรพรรดิไร้เสียง (`overlord`)** + ฉากจบแท้ (3 ฉากจบ), Endless Modifiers, Adaptive Training + แถบ SHIFT KEY HINT เลขไทย, และแยกไฟล์ CSS/JS
+  - **v1.4.0 (2026-12-05):** ฮีโร่คนที่ 2 **☀️ โซล่า (`Sola` / code ID `phimphon`)** (`+25%` ช่องแรง, `+20%` เกจอัลติ, สไปรต์ + ลูกแก้วสุริยัน + คัตซีนอัลติวิดีโอ `art/ult-phimphon.mp4`) และบทพูดปรับชื่อตามฮีโร่
+  - **v1.5.0 (2026-12-05):** Functional Fever (คอมโบ 10+/20+), Speed-Crit (`⚡`), ผลข้างเคียงธาตุแพ้ทาง (🔥 Burn / 💧 Chill / 🌪️ Gust), Elite Affixes 4 แบบ, ยันต์กลางไฟต์ 3 แบบในร้านเหมียวมิ, สกิลติดตัวไอริน (`+15%` ช่องเร็ว, `×1.35` Speed-Crit), ท่าไม้ตายเฉพาะตัวละคร + คืนเกจเมื่อหมดเวลา, Settings Drawer (`⚙️`), Run Mutators (`+15% 💎`), Endless 2-Card Draft, Custom Word Pack (`📝` / `#pack=`), Patch Notes modal, และ PvP Sabotage + Clash Word
+- **แผนถัดไปที่ออกแบบไว้แล้ว:** ฮีโร่คนที่ 3 **🥊 มนต์ดำ (`montdam`)** ดูสเปกใน `docs/HERO_MONTDAM.md`
+
+---
+
+## ⚡ บันทึกประวัติเดิม (สถานะ ณ 2026-12-03 — branch `claude/amazing-gauss-d6gnkk`)
 - **ทำในเซสชัน 2026-12-03 (branch `claude/amazing-gauss-d6gnkk`, ยังไม่ merge เข้า `ccr-a67b83da-eggwh5`):**
   - **คลังคำแยกไฟล์ `words.js`** (`897dccf`) — โหลดก่อนสคริปต์หลัก (`<script src="words.js">` ต่อจาก sprites.js) · ย้าย `KB_TH`/`KB_EN`, `WORDS`, `DEF`, `ULT` มาไว้ที่นี่ + ใหม่:
     - `WORD_BANK.{th,en}.{fight,daily,top,home,bottom,shift,tone|punct,num}` ทุกหมวดเป็น `{s,m,l}` · `daily` = คำที่ใช้จริง (อาหาร ที่เที่ยว โรงเรียน งาน เดินทาง มือถือ เงิน) · `BOSS_WORDS.{mirror,phantom,jester,twins}` · `ULT` ไทย/อังกฤษเพิ่มเป็น 22 ประโยค/ภาษา

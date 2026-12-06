@@ -87,7 +87,7 @@ kbd{font-family:inherit;border:1px solid #ffffff44;border-bottom-width:3px;borde
 @keyframes flashRed{from{opacity:1;box-shadow:inset 0 0 160px #ef4444}to{opacity:0}}
 @keyframes flashWhite{from{opacity:.8;background:#fff}to{opacity:0;background:#fff}}
 @keyframes flashPurple{from{opacity:.72;background:radial-gradient(circle,#e879f9,#7c3aed 65%,#1e0b3a)}to{opacity:0;background:#7c3aed}}
-#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#7f1d1dee;border:1px solid var(--bad);border-radius:10px;padding:6px 14px;font-size:15px;z-index:15;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#7f1d1dee;border:1px solid var(--bad);border-radius:10px;padding:6px 14px;font-size:15px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
 #toast.show{opacity:1}
 
 /* overlays */
@@ -211,11 +211,11 @@ h3{margin:14px 0 8px;font-size:16px;color:var(--violet2)}
 .shopact .upc .nm{font-size:15px;white-space:nowrap}
 .shopact .upc .pr{min-width:0}
 .shophint{text-align:center;font-size:12px;color:var(--muted)}
-@media (max-width:700px){ .shopwin{padding:8px 10px} .shopbody{flex-direction:column;min-height:0;gap:4px} #shopScr .npc{flex:none;width:48%;max-width:175px;align-self:flex-start;margin:0 0 -8px} #shopCat{max-height:150px}
-  .bubble{left:74%;top:10%;max-width:min(165px,44vw);font-size:13px;padding:5px 9px} #shopPath{margin:2px 0 6px} .shoplist{padding:0 6px;gap:7px} .shopact .upc{padding:6px 8px;gap:6px} .coins{font-size:18px;padding:3px 10px}
-  .shelf{grid-template-columns:repeat(2,1fr);row-gap:6px;padding:6px 8px 8px} .shelf .obj{height:48px} .shelf .obj .pxi{font-size:38px} .shelf .plank{height:9px}
-  .shelf .ptag{margin:5px 4px 0;padding:4px 4px 5px} .shelf .ptag .nm{font-size:14px} .shelf .ptag .ds{font-size:10.5px;min-height:24px} .shelf .ptag .w{font-size:17px} .shelf .ptag .pr{font-size:14px}
-  .shopact .upc .nm{display:none} .shophd{font-size:19px;margin:0 0 4px} .shophd .sic{width:28px;height:28px;font-size:16px} .shophd .sub{display:none} .shophint{font-size:11px} }
+@media (max-width:700px){ .shopwin{padding:6px 8px} .shopbody{flex-direction:column;min-height:0;gap:3px} #shopScr .npc{flex:none;width:40%;max-width:135px;align-self:flex-start;margin:0 0 -10px} #shopCat{max-height:110px}
+  .bubble{left:74%;top:6%;max-width:min(165px,44vw);font-size:12px;padding:4px 8px} #shopPath{margin:2px 0 4px} .shoplist{padding:0 4px;gap:5px} .shopact .upc{padding:5px 8px;gap:6px} .coins{font-size:17px;padding:2px 9px}
+  .shelf{grid-template-columns:repeat(2,1fr);row-gap:4px;padding:5px 6px 6px} .shelf .obj{height:36px} .shelf .obj .pxi{font-size:30px} .shelf .plank{height:7px}
+  .shelf .ptag{margin:4px 3px 0;padding:3px 4px 4px} .shelf .ptag .nm{font-size:13.5px} .shelf .ptag .ds{font-size:10px;min-height:20px;line-height:1.2} .shelf .ptag .w{font-size:16px} .shelf .ptag .pr{font-size:13.5px}
+  .shopact .upc .nm{display:none} .shophd{font-size:18px;margin:0 0 3px} .shophd .sic{width:24px;height:24px;font-size:15px} .shophd .sub{display:none} .shophint{font-size:11px} }
 .upc .pr{font-size:15px;font-weight:700;color:var(--gold);margin-bottom:6px}
 .upc.poor .pr{color:var(--bad,#f87171)}
 .upc.sold{opacity:.3;pointer-events:none}
@@ -1538,7 +1538,7 @@ body.hud5:has(#combo:not(:empty)) #mechBar:not(.adaptive){top:calc(var(--hudH) +
 
 /* Move PARRY! (#defBox) to lower-center of #arena (clear of fighters' faces, near typing sightline) */
 body.hud5 #defBox,body.hud5 #arena.hasMech #defBox{top:auto;bottom:34px}
-body.hud5 #toast{bottom:52px;z-index:18}
+body.hud5 #toast{bottom:52px;z-index:70}
 
 /* Auto-hide #legend during active combat */
 #game.combat-active #legend{opacity:0;pointer-events:none}
@@ -1682,9 +1682,10 @@ body.hud5 #ultBox.err{filter:drop-shadow(0 0 22px #ff2d55);box-shadow:inset 0 0 
   body.hud5 #arena{--hudH:96px}
   body.hud5 #defBox,body.hud5 #arena.hasMech #defBox{top:auto;bottom:10px}
   body.hud5 #console{margin:-8px 8px 0}
-  body.hud5 #buf{position:relative;left:auto;top:auto;transform:none;max-width:none;border:0;border-bottom:1px solid #38e8ff44;
-    background:none;box-shadow:none;clip-path:none;justify-content:flex-start;padding:5px 80px 3px 16px;min-height:26px}
-  body.hud5 #words{padding:4px 4px 6px}
+  body.hud5 #buf{position:relative;left:auto;top:auto;transform:none;grid-column:1;grid-row:1;max-width:none;border:0;border-bottom:1px solid #38e8ff44;
+    background:none;box-shadow:none;clip-path:none;justify-content:flex-start;padding:5px 86px 4px 16px;min-height:34px}
+  body.hud5 #kbBtn{top:4px;right:12px;padding:2px 8px;font-size:11px;line-height:1.25}
+  body.hud5 #words{grid-column:1;grid-row:2;padding:4px 4px 6px}
   .res-grid{grid-template-columns:1fr;gap:10px}
   .res-pane{max-height:none;min-height:110px}
   body.hud5 #resultScr .res-head .title{font-size:28px}
@@ -1966,6 +1967,12 @@ body.fx-reduced #patchBtn.has-new .new-dot{animation:none!important}
   .pn-items li{font-size:12.5px;gap:6px}
   .pn-tag{min-width:48px;font-size:10px;padding:1px 5px}
 }
+
+/* ==================== Accessibility: Keyboard Focus Ring ==================== */
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--cy,#38e8ff);outline-offset:2px;box-shadow:0 0 0 4px #38e8ff33;
+}
+
 
 
 

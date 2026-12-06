@@ -61,6 +61,8 @@ const SFX = {
   setVol(v) {
     sfxVol = Math.max(0, Math.min(1, Number(v) || 0));
     if (sfxBus && AC) sfxBus.gain.setValueAtTime(0.95 * sfxVol, AC.currentTime);
+    const uv = document.getElementById('ucVideo');
+    if (uv) { uv.volume = sfxVol; uv.muted = !!muted || sfxVol <= 0.001; }
   },
   setTickMode(mode) {
     if (mode === 'thock' || mode === 'synth' || mode === 'off') tickMode = mode;
@@ -586,7 +588,7 @@ function renderAudioBtns() {
   document.getElementById('mute').textContent = muted ? '🔇' : '🔊';
   document.getElementById('mute').classList.toggle('off', muted);
   const uv = document.getElementById('ucVideo');
-  if (uv) uv.muted = !!muted;
+  if (uv) { uv.volume = sfxVol; uv.muted = !!muted || sfxVol <= 0.001; }
   const b = document.getElementById('bgmBtn');
   if (b) {
     b.textContent = '🎵';

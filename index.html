@@ -11,10 +11,10 @@
 </head>
 <body class="hud5">
 <div id="game">
-  <button id="mute" title="เปิด/ปิดเสียงทั้งหมด">🔊</button>
-  <button id="bgmBtn" title="เปิด/ปิดเพลงประกอบ (BGM)">🎵</button>
-  <button id="tourBtn" title="แนะนำหน้าจอ">?</button>
-  <button id="pauseBtn" title="หยุดเกม / เมนู (Esc)" hidden>⏸</button>
+  <button id="mute" title="เปิด/ปิดเสียงทั้งหมด" aria-label="เปิด/ปิดเสียงทั้งหมด">🔊</button>
+  <button id="bgmBtn" title="เปิด/ปิดเพลงประกอบ (BGM)" aria-label="เปิด/ปิดเพลงประกอบ (BGM)">🎵</button>
+  <button id="tourBtn" title="แนะนำหน้าจอ" aria-label="แนะนำหน้าจอ">?</button>
+  <button id="pauseBtn" title="หยุดเกม / เมนู (Esc)" aria-label="หยุดเกม / เมนู" hidden>⏸</button>
   <div id="tourBlock" hidden></div>
   <div id="tourHole" hidden></div>
   <div id="tourTip" hidden>
@@ -85,7 +85,6 @@
     <div id="cineCard" hidden><div class="cc-tag" id="ccTag"></div><div class="cc-title" id="ccTitle"></div><div class="cc-sub" id="ccSub"></div></div>
     <div id="story" hidden><div class="st-port" id="storyPort" hidden></div><div class="st-body"><div class="who"></div><div class="txt"></div><div class="reply"></div><div class="hint"></div></div></div>
     <div id="fx"></div>
-    <div id="toast"></div>
   </div>
 
   <div id="console">
@@ -337,10 +336,10 @@
   </div>
 
   <!-- Settings Modal -->
-  <div class="modal-overlay" id="settingsModal" hidden>
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
     <div class="modal-card">
       <div class="hc-head">
-        <div class="title" style="font-size:28px">⚙️ ตั้งค่า &amp; กฎพิเศษ</div>
+        <div class="title" id="settingsTitle" style="font-size:28px">⚙️ ตั้งค่า &amp; กฎพิเศษ</div>
         <button type="button" class="seg-btn" id="settingsClose">✕ ปิด</button>
       </div>
       <div class="set-row"><span>🎵 ระดับเสียง BGM <em id="setBgmVal">80%</em></span><input type="range" class="set-slider" id="setBgmVol" min="0" max="100" value="80"></div>
@@ -360,10 +359,10 @@
   </div>
 
   <!-- Custom Word Pack Modal -->
-  <div class="modal-overlay" id="packModal" hidden>
+  <div class="modal-overlay" id="packModal" role="dialog" aria-modal="true" aria-labelledby="packTitle" hidden>
     <div class="modal-card">
       <div class="hc-head">
-        <div class="title" style="font-size:28px">📝 ชุดคำเอง (Custom Pack)</div>
+        <div class="title" id="packTitle" style="font-size:28px">📝 ชุดคำเอง (Custom Pack)</div>
         <button type="button" class="seg-btn" id="packClose">✕ ปิด</button>
       </div>
       <p class="sub" style="margin:6px 0 10px">พิมพ์หรือวางคำศัพท์ (คั่นด้วยเว้นวรรค, จุลภาค หรือขึ้นบรรทัดใหม่) ใช้ได้ใน Story / ฝึกซ้อม / ท้าบอส</p>
@@ -377,7 +376,7 @@
   </div>
 
   <!-- Patch Notes Modal -->
-  <div class="modal-overlay" id="patchModal" hidden>
+  <div class="modal-overlay" id="patchModal" role="dialog" aria-modal="true" aria-labelledby="patchTitle" hidden>
     <div class="modal-card">
       <div class="hc-head">
         <div class="title" id="patchTitle" style="font-size:28px">📋 บันทึกการอัปเดต</div>
@@ -388,6 +387,7 @@
   </div>
 
   <div id="flash"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <input id="kb" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" aria-label="ช่องพิมพ์">
 </div>
 

@@ -970,6 +970,7 @@ function blurKB() {
   if (IS_TOUCH && document.activeElement === kb) kb.blur();
   syncKbBtn();
 }
+const ASSET_VER = '20261205b';
 const HEROES = {
   airin: {
     id: 'airin', name: 'ไอริน', speaker: '⚡ ไอริน', accent: '#67e8f9',
@@ -982,9 +983,9 @@ const HEROES = {
   },
   phimphon: {
     id: 'phimphon', name: 'โซล่า', speaker: '☀️ โซล่า', accent: '#fbbf24',
-    titleArt: 'art/title-phimphon.png?v=20261205', portrait: 'art/portraits/phimphon.png',
+    titleArt: `art/title-phimphon.png?v=${ASSET_VER}`, portrait: 'art/portraits/phimphon.png',
     perk: '☀️ โซล่า · คำแรง (🔥) +25% · เกจอัลติไว +20%',
-    ultMode: 'video', ultVideo: 'art/ult-phimphon.mp4?v=20261205b', ultTag: '✦ SOLAR OVERLOAD ✦', ultClass: 'solar',
+    ultMode: 'video', ultVideo: `art/ult-phimphon.mp4?v=${ASSET_VER}`, ultTag: '✦ SOLAR OVERLOAD ✦', ultClass: 'solar',
     ultTitleAt: 1.4, ultImpactAt: 8.15,
     ultNames: ['สุริยันถล่มเมือง', 'ดวงอาทิตย์เทียมโอเวอร์โหลด', 'มหาอัคคีสุริยะ'],
     resPose: { win: 'art/poses/phimphon-win-3.png', lose: 'art/poses/phimphon-hurt-2.png' },
@@ -1171,7 +1172,7 @@ function freshState() {
     stamina: 100, tired: false, ult: lv('ult') * 20,
     ultMode: false, ultWord: null, ultTime: 0, ultMax: 0,
     combo: 0, maxCombo: 0, buf: '',
-    wordStartAt: 0, wordMistake: false, burn: null, chillUntil: 0,
+    wordStartAt: null, wordMistake: false, burn: null, chillUntil: 0,
     fireInfuseUntil: 0, enemyFreezeUntil: 0, affixHits: 0, scrollWords: [],
     slots: [null, null, null], def: null,
     enemy: { state: 'idle', t: 3, charge: 0, chargeMax: 1 },
@@ -1259,6 +1260,7 @@ function rollKeySwap(silent) {
 function newSlotWord(i, forceSafe) {
   const others = S.slots.filter((w, j) => w && j !== i);
   if (S.def) others.push(S.def);
+  if (Array.isArray(S.scrollWords)) S.scrollWords.forEach(sw => sw && others.push(sw));
   let w;
   // บอสสุดท้ายช่วงโกรธ (≤50% HP): ช่องที่ 3 เป็น "ประกาศิตต่อเนื่อง" ประโยคยาววัดความแม่นยำ
   if (FOE.bossMech === 'final' && S && S.enraged && i === 2 && typeof OVERLORD_DECREES !== 'undefined') {
@@ -1292,7 +1294,7 @@ function newSlotWord(i, forceSafe) {
       if (pool !== WORDS[lang] && list.every(t => WORD_HIST.seen(t))) list = WORDS[lang][TIERS[tierIdx]];   // คำธีมหมด → ยืมกองกลางแทนการซ้ำ
     }
     const txt = pick(WORD_HIST.fresh(list));   // ไม่ซ้ำกับคำในไฟต์นี้ + 2 ไฟต์ก่อน (words.js)
-    const wLang = (CUSTOM_PACK.pool && R && !R.pvp && !R.adaptive) ? (isThai(txt[0]) ? 'th' : 'en') : lang;
+    const wLang = (CUSTOM_PACK.pool && R && !R.pvp && !R.adaptive) ? (/[\u0E00-\u0E7F]/.test(txt) ? 'th' : 'en') : lang;
     w = makeWord(txt, wLang, 'atk');
     if (!others.some(o => o.text === w.text || normDigit(o.c[0].b) === normDigit(w.c[0].b))) break;
   }
@@ -1884,7 +1886,9 @@ function playUltCutscene(dmg, onImpact) {
     ufr.hidden = true;
     uv.hidden = false;
     if (uv.dataset.src !== h.ultVideo) { uv.dataset.src = h.ultVideo; uv.src = h.ultVideo; }
-    uv.muted = !!muted;
+    const uVol = Math.max(0, Math.min(1, (cfg.sfxVol != null ? cfg.sfxVol : 100) / 100));
+    uv.volume = uVol;
+    uv.muted = !!muted || uVol <= 0.001;
     try { uv.currentTime = 0; } catch (e) {}
     const cur = { timers, onImpact, done: false, mode: 'video', frame: 1, prev: -1, slot: 1, raf: 0, titleOn: false, dmgOn: false };
     ULT_CINE = cur;
@@ -2031,9 +2035,9 @@ const validFor = v => candidates().filter(w => match(v, w).ok);
 function revalidate() { if (S.buf && !validFor(S.buf).length) { S.buf = ''; kb.value = ''; } renderWords(); }
 
 function fire(w) {
-  const elapsed = S.wordStartAt ? (performance.now() - S.wordStartAt) / 1000 : Infinity;
+  const elapsed = S.wordStartAt != null ? Math.max(0, S.activeTime - S.wordStartAt) : Infinity;
   const speedCrit = w.kind === 'atk' && !w.trap && w.len >= 2 && !S.wordMistake && elapsed <= Math.max(0.9, w.len * 0.24);
-  S.buf = ''; kb.value = ''; S.forgiven = false; S.wordStartAt = 0; S.wordMistake = false;
+  S.buf = ''; kb.value = ''; S.forgiven = false; S.wordStartAt = null; S.wordMistake = false;
   if (w.kind === 'def') block();
   else if (w.kind === 'ult') ultHit();
   else if (w.kind === 'clash') { if (typeof pvWinClash === 'function') pvWinClash(); }
@@ -2105,8 +2109,8 @@ function onInput() {
     const prevEmpty = S.buf === '';
     const added = [...v].length - [...S.buf].length;
     S.buf = v; setKb(v);
-    if (v === '') { S.wordStartAt = 0; S.wordMistake = false; }
-    else if (prevEmpty && added > 0) { S.wordStartAt = performance.now(); S.wordMistake = false; }
+    if (v === '') { S.wordStartAt = null; S.wordMistake = false; }
+    else if (prevEmpty && added > 0) { S.wordStartAt = S.activeTime; S.wordMistake = false; }
     if (S.def) {   // จับเวลาเริ่มพิมพ์คำกัน (ลบจนว่าง = เริ่มนับใหม่ได้)
       if (!v || !match(v, S.def).ok) S.defStart = null;
       else if (S.defStart == null) S.defStart = S.enemy.chargeMax - S.enemy.charge;
@@ -2318,7 +2322,10 @@ function setPause(p) {
     enterScr($('#pauseScr'));
     blurKB(); focusKB();
   } else {
-    if (was && phase === 'fight' && S && S.running) S.graceResume = 0.5;
+    if (was && phase === 'fight' && S && S.running) {
+      S.graceResume = 0.5;
+      setKb(S.buf || '');
+    }
     focusKB(phase === 'fight');
   }
 }
@@ -2345,6 +2352,7 @@ function saveRunSnapshot(stageOverride) {
   if (!R || R.practice || R.bossMode || R.pvp) return;
   if (!R.endless && (!R.map || !R.at)) return;
   const stage = stageOverride || (phase === 'fight' ? 'fight' : phase === 'pick' ? 'pick' : phase === 'shop' ? 'shop'
+    : phase === 'draft' ? 'draft'
     : phase === 'story' ? (ST && ST.kind === 'mid' ? 'midStory' : ST && ST.kind === 'finalIntro' ? 'finalIntro' : 'bossStory')
     : CH && CH.map ? 'map' : (R.at && R.at.t === 'rest' ? 'rest' : R.at && R.at.t === 'event' ? 'event' : 'map'));
   const snap = {
@@ -2357,7 +2365,7 @@ function saveRunSnapshot(stageOverride) {
       revive: R.revive, revived: !!R.revived, cleared: R.cleared, time: R.time,
       maxCombo: R.maxCombo, ups: R.ups, bought: R.bought, taken: R.taken,
       mod: R.mod, stats: R.stats, storyBonus: R.storyBonus || null,
-      endless: !!R.endless, wave: R.wave || 0, shopped: R.shopped || 0, bossOrder: R.bossOrder || null,
+      endless: !!R.endless, wave: R.wave || 0, shopped: R.shopped || 0, draftedWave: R.draftedWave || 0, bossOrder: R.bossOrder || null,
       endlessMod: R.endlessMod || null, mutators: R.mutators || [], scrolls: R.scrolls || [], midStorySeen: !!R.midStorySeen, finalBoss: !!R.finalBoss,
       map: R.map ? R.map.map(row => row.map(n => ({ layer: n.layer, col: n.col, t: n.t, foe: n.foe || null, y: n.y, next: n.next }))) : null,
       atIdx: R.map && R.at ? [R.at.layer, R.at.col] : null,
@@ -2366,7 +2374,7 @@ function saveRunSnapshot(stageOverride) {
       trail: R.endless ? R.trail : null
     },
     fight: stage === 'fight' && S ? {
-      foe: { id: FOE.id, name: FOE.name, hp: FOE.hp, dmg: FOE.dmg, idle: FOE.idle, charge: FOE.charge, elite: !!FOE.elite },
+      foe: { id: FOE.id, name: FOE.name, hp: FOE.hp, dmg: FOE.dmg, idle: FOE.idle, charge: FOE.charge, elite: !!FOE.elite, affix: FOE.affix ? FOE.affix.id : null },
       php: Math.ceil(S.php), ehp: Math.ceil(S.ehp), emax: S.emax, elem: S.elem || null,
       ult: Math.round(S.ult), shields: S.shields, enraged: !!S.enraged,
       twins: S.twins ? S.twins.map(t => ({ ...t })) : null,
@@ -2430,7 +2438,7 @@ function continueRun() {
     endlessMod: sr.endlessMod || null, mutators: Array.isArray(sr.mutators) ? sr.mutators : [], scrolls: Array.isArray(sr.scrolls) ? sr.scrolls : [], midStorySeen: !!sr.midStorySeen, finalBoss: !!sr.finalBoss
   });
   if (snap.kind === 'endless') {
-    R.endless = true; R.wave = sr.wave || 1; R.shopped = sr.shopped || 0; R.bossOrder = sr.bossOrder || null;
+    R.endless = true; R.wave = sr.wave || 1; R.shopped = sr.shopped || 0; R.draftedWave = sr.draftedWave || 0; R.bossOrder = sr.bossOrder || null;
     R.at = sr.at; R.trail = sr.trail || [];
   } else {
     R.map = sr.map;
@@ -2440,11 +2448,14 @@ function continueRun() {
   $('#startScr').hidden = true; $('#resultScr').hidden = true;
   if (snap.stage === 'fight' && snap.fight) {
     const base = findEnemy(snap.fight.foe.id) || ENEMIES[0];
-    FOE = { ...base, ...snap.fight.foe };
+    const savedFoe = snap.fight.foe;
+    const affix = savedFoe.affix ? (typeof savedFoe.affix === 'string' ? ELITE_AFFIXES[savedFoe.affix] || null : savedFoe.affix) : null;
+    FOE = { ...base, ...savedFoe, affix };
     startFight(snap.fight);
     toast('▶ กลับมาเล่นต่อ!');
   } else if (snap.stage === 'pick') showPick(!!(snap.pick && snap.pick.training), snap.pick || { restored: true });
   else if (snap.stage === 'shop') showShop(snap.shop || null);
+  else if (snap.stage === 'draft') showEndlessDraft();
   else if (snap.stage === 'rest') showRest();
   else if (snap.stage === 'event') showEvent(snap.eventIdx);
   else if (snap.stage === 'midStory') showMidCutscene(R.at);
@@ -2781,6 +2792,7 @@ function loop(ts) {
   if (!paused && !frozen) stageTick(dt);
   if (SHOP && (phase === 'shop' || phase === 'shopExit')) drawShopCat(dt);
   if (ST && phase === 'story') storyTick(dt);
+  if (phase === 'menu' && typeof tickHeroPreview === 'function') tickHeroPreview(ts);
   if (R && R.pvp) pvTick(ts);
   const onStage = phase === 'fight' || phase === 'story' || phase === 'busy';
   if (S && onStage) renderHUD();
@@ -3006,12 +3018,13 @@ function startFight(restore) {
   $('#bottom .hint').innerHTML = '<kbd>Esc</kbd> หยุดเกม · พิมพ์คำไหนก็ได้ใน 3 ช่อง';
   $('#wave').textContent = (R.bossMode || FOE.finalBoss ? '' : FOE.boss ? 'บอส · ' : FOE.elite ? 'ศัตรูเก่ง · ' : '') + where;
   if (R.adaptive && R._adaptive) S.adaptive = R._adaptive;
+  initFightScrolls();
   [0, 1, 2].forEach(i => { const el = $('#s' + i); if (el) el.style.removeProperty('--fade'); newSlotWord(i); });
   if (FOE.bossMech === 'swap') rollKeySwap(true);
   phase = 'fight'; loadUltFrames();
   if (FOE && (FOE.id === 'overlord' || FOE.finalBoss) && typeof BGM !== 'undefined') BGM.play?.('overlord');
-  initFightScrolls();
   S.running = true; S.stats.start = performance.now();
+  renderScrolls();
   P.className = 'fighter'; E.className = 'fighter';
   $('#pickScr').hidden = true; $('#ultBox').hidden = true; $('#pauseScr').hidden = true;
   updatePauseBtn();
@@ -3624,13 +3637,13 @@ function showHelp(on) {
   $('#startScr').classList.toggle('helpOn', on); $('#helpBox').hidden = !on;
   renderMenu(); blurKB(); focusKB();
 }
-// ไอรินบนหน้าเมนู: ยืนหายใจ ฟันเป็นระยะ ทุกรอบที่ 3 โพสท่าชนะ
+// ไอรินบนหน้าเมนู: ยืนหายใจ ฟันเป็นระยะ ทุกรอบที่ 3 โพสท่าชนะ (เรียกจาก main loop เฉพาะตอนอยู่หน้าเมนู)
 const HERO = { id: 'airin', st: 'idle', t: 0, n: 0, last: 0, cv: $('#heroCv') };
-function heroLoop(now) {
-  requestAnimationFrame(heroLoop);
+function tickHeroPreview(now) {
+  if ($('#startScr').hidden || $('#startScr').classList.contains('art') || HELP || now - HERO.last < 33) return;
   HERO.id = cfg.hero || 'airin';
   const hs = heroArtSet(HERO.id);
-  if ($('#startScr').hidden || $('#startScr').classList.contains('art') || HELP || !hs.on || now - HERO.last < 33) return;
+  if (!hs.on) return;
   const dt = Math.min(.1, (now - (HERO.last || now)) / 1000); HERO.last = now;
   HERO.t += dt;
   if (HERO.st === 'idle' && HERO.t > 3.4) { HERO.n++; HERO.st = HERO.n % 3 ? 'attack' : 'win'; HERO.t = 0; }
@@ -3641,7 +3654,6 @@ function heroLoop(now) {
   if (c.width !== im.naturalWidth) { c.width = im.naturalWidth; c.height = im.naturalHeight; }
   x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0);
 }
-requestAnimationFrame(heroLoop);
 document.querySelectorAll('#menuList .mi').forEach(el => el.addEventListener('mouseenter', () => {
   const idx = visibleMenuEls().indexOf(el);
   if (idx >= 0) menuSel(idx);
@@ -3721,7 +3733,7 @@ function showEndlessDraft() {
   $('#draftCards').querySelectorAll('.draft-card').forEach(b => b.onclick = () => pickEndlessDraft(DRAFT.opts[+b.dataset.i]));
   $('#chScr').hidden = true; $('#pickScr').hidden = true; $('#shopScr').hidden = true;
   $('#draftBox').hidden = false; enterScr($('#draftBox'));
-  updatePauseBtn(); kb.value = ''; renderDraft(); blurKB(); focusKB();
+  updatePauseBtn(); saveRunSnapshot('draft'); kb.value = ''; renderDraft(); blurKB(); focusKB();
 }
 function renderDraft() {
   if (!DRAFT) return;
@@ -4225,13 +4237,13 @@ function renderScrolls() {
       `<span class="ic">${def.icon}</span><span class="nm">${esc(def.name)}</span><span class="w">${wordHTML(w)}</span></button>`;
   }).join('');
   bar.querySelectorAll('.scroll-pill').forEach(b => b.onclick = () => {
-    if (!S || !S.running || S.ultMode) return;
+    if (!S || !S.running || PAUSED || S.paused || S.ultMode || S.ultCine || S.tour) return;
     useScroll(+b.dataset.si);
     focusKB(true);
   });
 }
 function useScroll(idx) {
-  if (!S || !S.running || !R || !Array.isArray(R.scrolls)) return;
+  if (!S || !S.running || PAUSED || S.paused || S.ultMode || S.ultCine || !R || !Array.isArray(R.scrolls)) return;
   const sw = S.scrollWords && S.scrollWords[idx];
   if (!sw) return;
   const sid = sw.scrollId;
@@ -4252,7 +4264,7 @@ function useScroll(idx) {
     SFX.ultReady();
   }
   initFightScrolls();
-  renderWords();
+  revalidate();
 }
 
 const PACK_KEY = 'typegame.pack.v1';
